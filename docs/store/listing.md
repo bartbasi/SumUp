@@ -46,7 +46,9 @@ SumUp is free software under the GNU GPL version 3. The source code is at github
 
 ## Category and tags
 
+- Default language: English (United States)
 - App or game: Game
+- Free or paid: Free (a free app can never become paid)
 - Category: Puzzle
 - Tags (pick up to five in Play Console): Puzzle, Number, Casual, Offline, Single player
 
@@ -54,7 +56,7 @@ SumUp is free software under the GNU GPL version 3. The source code is at github
 
 - Email (required, shown publicly): bartbasi@gmail.com
 - Website (optional): leave blank, or the Buy me a coffee page
-- Privacy policy URL (required): https://bartbasi.github.io/sumup/privacy/
+- Privacy policy URL (required): https://bartbasi.github.io/SumUp/privacy/
 
 ## Play Console answers
 
@@ -69,6 +71,10 @@ These follow from how SumUp is built. Bart enters them in Play Console.
 ### Ads
 
 - Does your app contain ads? No.
+
+### Advertising ID
+
+- Does your app use advertising ID? No. The game has no ads or analytics, and the build requests no permissions, so it does not declare the advertising ID permission.
 
 ### App access
 
@@ -86,9 +92,9 @@ These follow from how SumUp is built. Bart enters them in Play Console.
 
 Recommended: 13 and over. If you include ages under 13, the app falls under Google's Families policy, which is stricter about links that take a child out of the app to a payment page. The Buy me a coffee button is that kind of link. Choosing 13 and over avoids that review. The game is still rated for everyone.
 
-### Government apps, financial features, health
+### Government apps, financial features, health, news
 
-- No to all.
+- No to all. Not a government app, no financial features, not a health app, not a news app.
 
 ## Not in the listing
 
@@ -96,4 +102,4 @@ The listing does not use the name of any other game. The rules are described in 
 
 ## The privacy policy web page
 
-docs/store/site/ is the website at https://bartbasi.github.io/sumup/, served by GitHub Pages from the `gh-pages` branch. That branch holds only these files. When the policy changes, change docs/store/privacy-policy.md and docs/store/site/privacy/index.html together, then the DM copies docs/store/site/ to `gh-pages`.
+docs/store/site/ is the website at https://bartbasi.github.io/SumUp/, served by GitHub Pages from the `gh-pages` branch. That branch holds only these files. When the policy changes, change docs/store/privacy-policy.md and docs/store/site/privacy/index.html together, then the DM copies docs/store/site/ to `gh-pages`.

@@ -14,7 +14,7 @@ SumUp is a number merge puzzle game (same core mechanic as "2248") for Android, 
 - Skins: built in only for v1. No import of any kind.
 - Level goals: not in v1. Keep game rules separate from UI so they can be added later, but build nothing for them.
 - Boosters are paid from the current run's score. Score can never go below zero.
-- Out of scope: level goals, player-made skins, file import, anything online, ads, in-app purchases, iOS, Windows and Linux builds, release signing keys, Play Console work. Store listing material is in scope since 2026-10-17 (see below).
+- Out of scope: level goals, player-made skins, file import, anything online, ads, in-app purchases, iOS, Windows and Linux builds. Store listing material is in scope since 2026-10-17 (see below).
 
 ## Ownership
 
@@ -75,6 +75,7 @@ Autoload and input map entries in project.godot are added by the DM during integ
 - 2026-10-23: The repo is public, and Play, Inc. apps are public by default. Bart confirmed that github.com/bartbasi/sumup is public (GitHub already showed it as public). This replaces "private" in the brief (docs/BRIEF.md keeps its original wording, as a record). Making anything else public, such as a new repo or GitHub Pages, still needs Bart's go ahead.
 - 2026-10-23: Credits fixed, as the DM recommended. About's Licenses text no longer counts the terms (it said "two" after NOTICE grew to three): "...version 3, with additional terms (see the SumUp license below). Any work based on SumUp keeps its attribution, and changed versions are marked as changed. SumUp comes with no warranty." The row reads "GNU GPL version 3, added terms". The libraries the Android build adds (AndroidX, the Kotlin standard library, kotlinx.coroutines, JetBrains Java Annotations, all Apache 2.0, and LLVM libc++, Apache 2.0 with LLVM exceptions) are credited in NOTICE, README and the Godot Engine license view in About, under "Android libraries". Check the APK's contents against these credits before every release.
 - 2026-10-13: Bart approved the About and license wording in DESIGN_SYSTEM.md 7.10 as written. On his Fold5 cover screen the camera hole does not cover the score (QA's Q2), so nothing changes for it.
+- 2026-11-06: package renamed to io.github.bartbasi.sumup before the first Play upload (Bart approved). Bart also approved release signing (an upload key kept outside the repo, see docs/release.md) and the Play upload, which he does in Play Console himself.
 
 ## Rules for every session and agent
 
@@ -84,7 +85,7 @@ Autoload and input map entries in project.godot are added by the DM during integ
 - Priority for every decision and fix: security and bugs first, then fun and polish.
 - No em dashes and no double hyphens in prose: docs, UI text, code comments, commit messages. Write plainly, like a person. Command line flags inside code formatting are fine.
 - If anything is unclear, conflicts, or would force a guess, stop and ask. Do not pick an interpretation silently.
-- Hard stops: Hard Stop 1 and Hard Stop 2 are both cleared. Ask Bart before any store work, release signing, or anything else outside the brief.
+- Hard stops: Hard Stop 1 and Hard Stop 2 are both cleared. Release signing and the Play upload are approved (2026-11-06). Ask Bart before anything else outside the brief.
 - Every agent finishes with a short report: what changed (file list), how it was proven (command and result, screenshot path, or test names), open questions, and any contract change requests.
 
 ## Commands

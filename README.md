@@ -48,7 +48,7 @@ Do these once. The commands are for PowerShell.
      C:\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat --sdk_root=C:\Android\Sdk --licenses
      ```
    - Android Studio's SDK Manager works too, as long as the SDK location is `C:\Android\Sdk`.
-   - The NDK and CMake are not needed. Godot only uses them for Gradle builds, and this project uses Godot's prebuilt Android template.
+   - The NDK and CMake are not needed. The debug APK uses Godot's prebuilt Android template. The Play bundle is a Gradle build, and Gradle downloads what it needs the first time (see docs/release.md).
 6. **Point Godot at the JDK and the SDK.** Open the project in the Godot editor (`godot -e --path .` from the repo root). In Editor > Editor Settings > Export > Android, set:
    - Java SDK Path: the JDK folder, for example `C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot`
    - Android SDK Path: `C:\Android\Sdk`
@@ -101,18 +101,23 @@ C:\Android\Sdk\platform-tools\adb.exe install -r build\sumup-debug.apk
 
 `-r` replaces an installed copy and keeps its saved game. The script says what to do when no phone is found, when the phone has not allowed the computer yet, or when more than one device is connected. If Windows does not see the phone at all, install the phone maker's USB driver.
 
-The game was called numbersgame before it was renamed SumUp, and its package name changed from `com.bartbasi.numbersgame` to `com.bartbasi.sumup`. Android treats them as two different apps, so the first SumUp install sits next to the old numbersgame app instead of replacing it, and SumUp starts without the old saved game. Uninstalling numbersgame deletes its saved game, so uninstall it only once its save has been moved.
+The package name is `io.github.bartbasi.sumup` since 2026-11-06, before the first Play upload. Earlier builds used `com.bartbasi.sumup`, and before the rename to SumUp, `com.bartbasi.numbersgame`. Android treats each package name as a different app, so the first install with the new name sits next to an older copy instead of replacing it, and starts without its saved game. Uninstalling an older copy deletes its saved game, so uninstall it only once its save has been moved.
 
 If adb reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the copy on the phone was signed with another computer's debug keystore. Uninstall SumUp on the phone first. That deletes its saved game.
 
 ### What the export contains
 
-- The export preset is named `Android` in `export_presets.cfg`: package `com.bartbasi.sumup`, version code 1, version name taken from the project version (0.1), portrait, arm64-v8a and armeabi-v7a, Godot's prebuilt template (Gradle build off), launcher icons from `launcher/`.
+- The export preset is named `Android` in `export_presets.cfg`: package `io.github.bartbasi.sumup`, version code 1, version name 1.0.0 (the same as the project version that About shows), portrait, arm64-v8a and armeabi-v7a, Godot's prebuilt template (Gradle build off), launcher icons from `launcher/`.
+- A second preset, `Android AAB`, is the same with the Gradle build on. It makes the Android App Bundle for Google Play. See docs/release.md.
 - It requests no Android permissions, in debug and in release builds. The Buy me a coffee button hands its web address to the phone's browser, which needs no permission in the game, so the preset asks for none.
 - It leaves out `tools/`, `tests/`, `docs/` and every review and sandbox scene.
 - The export turns the four PNGs in `launcher/` into the Android launcher icons. It also packs `launcher/main_192.png` as a plain file, because `project.godot` uses it as the project icon. The other three PNGs are not packed.
 - It adds three text files that are not Godot resources, so the preset's include filter lists them: `COPYING` and `NOTICE`, which the About screen reads, and the font license `src/design/fonts/OFL.txt`, which has to travel with the font.
-- Debug builds are signed with the debug keystore from Godot's Editor Settings. Release signing is not set up for v1. If keystore paths or passwords are ever typed into the preset, Godot keeps them in `.godot/export_credentials.cfg`, which git ignores. Never put them in `export_presets.cfg`.
+- Debug builds are signed with the debug keystore from Godot's Editor Settings. Release builds are signed with the upload key, which lives outside the repo; `scripts/build_release.sh` hands it to Godot through environment variables (docs/release.md). If keystore paths or passwords are ever typed into the preset, Godot keeps them in `.godot/export_credentials.cfg`, which git ignores. Never put them in `export_presets.cfg`.
+
+### Release build
+
+`scripts/build_release.sh` builds the signed bundle for Google Play (`build/sumup.aab`) and a signed APK to share (`build/sumup.apk`), then checks both. The upload key stays outside the repo. See [docs/release.md](docs/release.md).
 
 ## Support
 

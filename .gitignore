@@ -18,7 +18,8 @@ build/
 *.key
 keystore.properties
 
-# Android Gradle build template. Not used in v1; ignored so generated files and signing configs stay out.
+# Android Gradle build template, unpacked by scripts/build_release.sh for the Play bundle. Ignored so
+# generated files and signing configs stay out.
 android/
 
 # Local Claude Code settings
