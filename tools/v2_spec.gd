@@ -107,7 +107,7 @@ static func numbers(skin_id: String) -> Dictionary:
 			}
 		"nova":
 			return {
-				"reward_lane_anchor": 0.0, "reward_lane_top": 108.0, "reward_lane_height": 64.0, "reward_lane_pad": 32.0,
+				"reward_lane_anchor": 0.0, "reward_lane_top": 132.0, "reward_lane_height": 64.0, "reward_lane_pad": 32.0,
 				"reward_lane_left": 0.0, "reward_lane_right": 0.0, "reward_mark_icon": 32.0,
 				"reward_word_1": 36.0, "reward_word_2": 38.0, "reward_word_3": 40.0, "reward_word_4": 42.0, "reward_word_5": 44.0,
 				"reward_word_step": 1.0, "reward_word_cap": 50.0, "reward_word_min": 30.0,

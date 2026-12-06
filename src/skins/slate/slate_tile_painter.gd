@@ -14,6 +14,10 @@ const CORNER_DETAIL: int = 8
 ## First ramp position drawn as a light block rather than a dark slab
 ## (DESIGN_SYSTEM.md 5.2: positions 0 to 5 are slabs, 6 to 16 blocks).
 const BLOCK_FROM_POSITION: int = 6
+## From this reward level the chain nodes sit NODE_DROP of the side lower (the
+## line follows), so they do not touch the number.
+const NODE_DROP_FROM: int = 4
+const NODE_DROP: float = 0.06
 
 var _fill_box: StyleBoxFlat = null
 ## Swap's selected frame, at the tile edge.
@@ -86,6 +90,11 @@ func _on_side() -> void:
 	_special_box.set_corner_radius_all(maxi(0, radius - roundi(_special_inset * side)))
 
 
+## How far the chain line and its nodes sit lower at a reward level.
+func line_drop(level: int) -> Vector2:
+	return Vector2(0.0, side * NODE_DROP) if level >= NODE_DROP_FROM else Vector2.ZERO
+
+
 ## Width of the chain line and of its dark edge each side, in px. A chain at a
 ## reward level draws the level's pre_line width.
 func line_widths(level: int = 0) -> Vector2:
@@ -145,8 +154,10 @@ func draw_marks(canvas: RID, base: Transform2D, exponent: int, flash: bool, chai
 			node_color = reward_color(reward_level)
 		var node: float = node_px * unit * clampf(chain, 0.0, 1.0)
 		var outer: float = node + 2.0 * edge
-		RenderingServer.canvas_item_add_rect(canvas, Rect2(Vector2(outer, outer) * -0.5, Vector2(outer, outer)), _edge_color)
-		RenderingServer.canvas_item_add_rect(canvas, Rect2(Vector2(node, node) * -0.5, Vector2(node, node)), node_color)
+		# The big nodes of reward levels 4 and 5 sit lower, clear of the number.
+		var drop: Vector2 = Vector2(0.0, side * NODE_DROP) if reward_level >= NODE_DROP_FROM else Vector2.ZERO
+		RenderingServer.canvas_item_add_rect(canvas, Rect2(Vector2(outer, outer) * -0.5 + drop, Vector2(outer, outer)), _edge_color)
+		RenderingServer.canvas_item_add_rect(canvas, Rect2(Vector2(node, node) * -0.5 + drop, Vector2(node, node)), node_color)
 	if join > 0.0:
 		var node: float = _node_size * unit
 		var stroke: float = _node_stroke * unit

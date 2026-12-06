@@ -33,7 +33,7 @@ func _step(local: float) -> void:
 
 
 func _draw_effect(local: float) -> void:
-	var width: float = maxf(2.0, skin.num(&"chain_ring") * unit * 0.5)
+	var width: float = maxf(2.0, skin.num(&"chain_ring") * unit)
 	_draw_rules(local, width)
 	# Frames: square outlines growing from the result tile's edge, one after another.
 	var frame_time: float = num("frame_time")
@@ -54,7 +54,9 @@ func _draw_effect(local: float) -> void:
 		if amount > 0.0:
 			var color: Color = _color
 			color.a = amount
-			draw_rect(board_rect.grow(width), color, false, width)
+			# Inside the board rect, so the edge never covers more than the board (L2).
+			var edge_width: float = width * 2.0
+			draw_rect(board_rect.grow(-edge_width * 0.5), color, false, edge_width)
 
 
 ## A thin rule through the result tile along its row, and its column from

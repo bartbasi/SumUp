@@ -131,6 +131,19 @@ func play_rearrange(_cells_after: PackedInt64Array) -> float:
 	return 0.0
 
 
+## The chain's reward level (0 to 5) while dragging, and whether it is a Mix
+## (mix is 0, or 3 and up). Level 0 is today's look.
+func set_chain_reward(_level: int, _mix: int) -> void:
+	_missing("set_chain_reward")
+
+
+## The board's part of a chain reward after the lift. Returns its length in
+## seconds; the controller never waits for it.
+func play_reward(_reward: ChainReward, _chain: Array[Vector2i], _result_cell: Vector2i) -> float:
+	_missing("play_reward")
+	return 0.0
+
+
 ## Ends a chain reward that is still playing with the short 0.12 s fade
 ## (DESIGN_SYSTEM.md 15.5). Does nothing when none plays. The board controller
 ## calls it when a run starts, so a reward never plays over an unrelated board.

@@ -254,7 +254,7 @@ numbers = Dictionary[StringName, float]({
 &"reward_lane_left": 0.0,
 &"reward_lane_pad": 32.0,
 &"reward_lane_right": 0.0,
-&"reward_lane_top": 108.0,
+&"reward_lane_top": 132.0,
 &"reward_mark_icon": 32.0,
 &"reward_word_1": 36.0,
 &"reward_word_2": 38.0,

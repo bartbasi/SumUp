@@ -153,6 +153,8 @@ func _draw_line(item: CanvasItem) -> void:
 	if count < 2:
 		return
 	var level: int = _line_level()
+	# The line follows the lowered nodes of levels 4 and 5.
+	item.draw_set_transform(_tiles.line_drop(level))
 	var widths: Vector2 = _tiles.line_widths(level)
 	var core: float = widths.x
 	var outer: float = core + 2.0 * widths.y
@@ -166,6 +168,7 @@ func _draw_line(item: CanvasItem) -> void:
 			var joined: float = _chain_fade.value[_index_of(_line_cells[_line_owner[i + 1]])]
 			item.draw_line(from, from.lerp(_line_points[i + 1], joined), color, width, true)
 	_draw_scan(item, core, outer, edge_color, core_color)
+	item.draw_set_transform(Vector2.ZERO)
 
 
 ## The cue (15.3): a segment of scan_len of the line runs it from the first node
