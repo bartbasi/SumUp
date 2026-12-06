@@ -2170,3 +2170,11 @@ Rulings from docs/design/briefs/v2-review-round-2.md that change or confirm the 
 - **Reward lane (15.4).** Rebuilt on `run_started` without a flash (checked). The Gumdrop pop stays inside the content column.
 - **Challenge HUD (15.6).** Nova's moves ring carries a "moves" caption. Slate's and Nova's target is shown in the body role, not only in the status line.
 - **Win stamp (15.7).** Slate's stamp is left aligned to its text.
+
+### 15.18 Review round 3, the real stops (2026-12-06)
+
+Rulings from docs/design/briefs/v2-review-round-3.md, made with the 30 shipped stops on screen.
+
+- **Challenge tile size (15.6 Rows, replaces "the same width rule as the run").** The challenge screen sizes its own board. The HUD keeps its preferred height (it no longer takes slack), and the board gets everything else: tile pitch = the largest pitch at which HUD, reward band, Next tiles and the board fit the safe height with `space_m` gaps, but never more than the safe width less 2 x `board_margin`, divided by 5. The content column (2.8) follows the board as it does on the run: C = the smaller of the safe width and B + 2 x `board_margin`, with B this screen's board width. Measured on the real stops, a 5 row board on the smallest phone (1350 by 2400) wasted 391 px (Gumdrop) of height and a 6 row board 199 px, with a pitch of 192, 195 and 203. Expected after the change: about 250 (5 rows) and 215 (6 rows) in Gumdrop, in the same range for Slate and Nova. The shrink order for short screens (board, then HUD) is unchanged, and so is the 140 px audit line.
+- **Won panel on the last stop (15.7).** When no next stop exists the label line "Challenge 30 of 30" reads "All 30 beaten" in `lit`, label role, like the map header's slot.
+- **Everything else in the real stops fits as designed:** "Reach 4,838", "10 moves" and "Challenge 30 of 30" fit every slot in every skin on 1350, 1080 and 1999 wide shapes.

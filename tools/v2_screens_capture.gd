@@ -9,6 +9,10 @@ extends SceneTree
 ##   --shapes <list>  from p1920, short, mid, tall, fold (default: all five)
 ##   --pages <list>   page names (see PAGES; default: all)
 ##   --skins <list>   gumdrop, slate, nova (default: all)
+##   --real           use the shipped challenge catalog (round 3) instead of the made up stops
+##   --prefix <text>  file name start (default review2_)
+##   --sheet-out <f>  where the sheets go (default: --out)
+##   --no-single      write only the sheets, not the single PNGs
 ##   --sheets         also write one sheet per page and shape with the skins side by
 ##                    side (Gumdrop, Slate, Nova), as review2_sheet_<page>_<shape>.png
 ## It never touches the game's own save: every page gets a throwaway save folder
@@ -42,6 +46,8 @@ const PAGES: PackedStringArray = [
 	"ch_start5", "ch_start6", "ch_long", "ch_drag", "ch_reward", "ch_after", "ch_restart", "ch_progress", "ch_pop", "ch_level5",
 	"win_mid", "win_rest", "win_last", "loss_moves", "loss_nomoves",
 	"info_a", "info_b", "info_c",
+	"r3_map0", "r3_map12", "r3_map30", "r3_card1", "r3_card21", "r3_card30", "r3_locked",
+	"r3_ch30", "r3_ch1", "r3_win30", "r3_loss30", "r3_winlast", "r3_hsten", "r3_splash",
 ]
 ## The shapes that are about height rather than width run only the pages whose layout
 ## depends on it, unless --pages names others.
@@ -76,6 +82,10 @@ var _images: Dictionary = {}
 var _written: int = 0
 var _findings: int = 0
 var _page: String = ""
+var _real: bool = false
+var _prefix: String = "review2_"
+var _sheet_out: String = ""
+var _singles: bool = true
 
 
 func _initialize() -> void:
@@ -100,6 +110,11 @@ func _run() -> void:
 		quit(1)
 		return
 	DirAccess.make_dir_recursive_absolute(_out)
+	_real = options.has("real")
+	_prefix = String(options.get("prefix", "review2_"))
+	_sheet_out = String(options.get("sheet-out", _out))
+	_singles = not options.has("no-single")
+	DirAccess.make_dir_recursive_absolute(_sheet_out)
 	var shapes: PackedStringArray = _list(options, "shapes", PackedStringArray(SHAPES.keys()))
 	var pages: PackedStringArray = _list(options, "pages", PAGES)
 	var skins: PackedStringArray = _list(options, "skins", SKIN_ORDER)
@@ -137,7 +152,7 @@ func _options(args: PackedStringArray) -> Dictionary:
 	var i: int = 0
 	while i < args.size():
 		var key: String = args[i].trim_prefix("--")
-		if key == "sheets":
+		if key == "sheets" or key == "real" or key == "no-single":
 			found[key] = true
 			i += 1
 		else:
@@ -240,7 +255,8 @@ func _begin(skin_id: StringName, opts: Dictionary = {}) -> void:
 	_app = APP_SCENE.instantiate() as App
 	_app.save_folder = _folder
 	_app.today = func() -> String: return "2026-12-05"
-	_app.defs_source = func() -> Array[ChallengeDef]: return _defs
+	if not _real:
+		_app.defs_source = func() -> Array[ChallengeDef]: return _defs
 	_vp.add_child(_app)
 	await _frames(3)
 
@@ -273,9 +289,10 @@ func _shot(name: String, audit: bool = true) -> void:
 	await RenderingServer.frame_post_draw
 	var image: Image = _vp.get_texture().get_image()
 	image.convert(Image.FORMAT_RGBA8)
-	var file_name: String = "review2_%s_%s_%s.png" % [name, _skin.id, _shape]
-	image.save_png(_out.path_join(file_name))
-	_written += 1
+	if _singles:
+		var file_name: String = "%s%s_%s_%s.png" % [_prefix, name, _skin.id, _shape]
+		image.save_png(_out.path_join(file_name))
+		_written += 1
 	if not _images.has(name):
 		_images[name] = {}
 	(_images[name] as Dictionary)[String(_skin.id)] = image
@@ -297,7 +314,7 @@ func _sheet(name: String, skins: PackedStringArray) -> void:
 			var small: Image = (by_skin[skins[i]] as Image).duplicate() as Image
 			small.resize(one_w, one_h, Image.INTERPOLATE_LANCZOS)
 			sheet.blit_rect(small, Rect2i(0, 0, one_w, one_h), Vector2i(i * (one_w + 12), 0))
-		sheet.save_png(_out.path_join("review2_sheet_%s_%s.png" % [key, _shape]))
+		sheet.save_png(_sheet_out.path_join("%ssheet_%s_%s.png" % [_prefix, key, _shape]))
 		_written += 1
 	_images.clear()
 
@@ -932,3 +949,119 @@ func _p_info_b(skin_id: StringName) -> void:
 
 func _p_info_c(skin_id: StringName) -> void:
 	await _info_at(skin_id, "The map", "info_c")
+
+
+# Round 3: the real catalog (run with --real).
+
+func _beat_list(stops: Array[int]) -> void:
+	var beaten: PackedInt32Array = PackedInt32Array()
+	for k: int in stops:
+		beaten.append(k)
+	_app.challenges.set_beaten(beaten)
+
+
+func _upto(count: int, skip: int = 0) -> Array[int]:
+	var out: Array[int] = []
+	for k: int in range(1, count + 1):
+		if k != skip:
+			out.append(k)
+	return out
+
+
+func _map_page(skin_id: StringName, beaten: Array[int], tap: int, wait_after: float, name: String) -> void:
+	await _begin(skin_id, {"best": 96520, "tile": 13})
+	await _wait(0.9)
+	_beat_list(beaten)
+	_app.splash_screen().challenges_chosen.emit()
+	await _wait(1.0)
+	var map: MapScreen = _app.map_screen()
+	var all_label: Node = map.find_child("AllBeaten", true, false)
+	_measure("progress '%s', all label visible %s" % [map.progress_text(), all_label != null and (all_label as Control).is_visible_in_tree()])
+	if tap > 0:
+		map.tap_stop(tap)
+		await _wait(wait_after)
+		if map.card_panel() != null:
+			_measure("card %s lines %s" % [map.card_panel().get_global_rect(), map.card_lines()])
+		else:
+			_measure("message '%s'" % map.message_text())
+	await _shot(name)
+
+
+func _p_r3_map0(skin_id: StringName) -> void:
+	await _map_page(skin_id, [], 0, 0.0, "map0")
+
+
+func _p_r3_map12(skin_id: StringName) -> void:
+	await _map_page(skin_id, _upto(13, 5), 0, 0.0, "map12")
+
+
+func _p_r3_map30(skin_id: StringName) -> void:
+	await _map_page(skin_id, _upto(30), 0, 0.0, "map30")
+
+
+func _p_r3_card1(skin_id: StringName) -> void:
+	await _map_page(skin_id, [], 1, 0.7, "card1")
+
+
+func _p_r3_card21(skin_id: StringName) -> void:
+	await _map_page(skin_id, _upto(20), 21, 0.7, "card21")
+
+
+func _p_r3_card30(skin_id: StringName) -> void:
+	await _map_page(skin_id, _upto(29), 30, 0.7, "card30")
+
+
+func _p_r3_locked(skin_id: StringName) -> void:
+	await _map_page(skin_id, _upto(13, 5), 25, 0.45, "locked")
+
+
+func _p_r3_ch30(skin_id: StringName) -> void:
+	await _begin(skin_id, {"best": 96520, "tile": 13})
+	await _open_stop(30)
+	_challenge_metrics()
+	await _shot("ch30")
+
+
+func _p_r3_ch1(skin_id: StringName) -> void:
+	await _begin(skin_id, {"best": 96520, "tile": 13})
+	await _open_stop(1)
+	_challenge_metrics()
+	await _shot("ch1")
+
+
+func _p_r3_win30(skin_id: StringName) -> void:
+	await _begin(skin_id, {"best": 96520, "tile": 13})
+	await _open_stop(30)
+	_app.challenge_session.state.score = BigNum.from_int(5120)
+	_app._on_challenge_ended(ChallengeState.Status.WON)
+	await _wait(2.6)
+	_audit_win()
+	await _shot("win30")
+
+
+func _p_r3_loss30(skin_id: StringName) -> void:
+	await _begin(skin_id, {"best": 96520, "tile": 13})
+	await _open_stop(30)
+	_app.challenge_session.state.score = BigNum.from_int(4210)
+	_app._on_challenge_ended(ChallengeState.Status.LOST_OUT_OF_MOVES)
+	await _wait(1.2)
+	_audit_win()
+	await _shot("loss30")
+
+
+func _p_r3_winlast(skin_id: StringName) -> void:
+	await _begin(skin_id, {"best": 96520, "tile": 13})
+	await _open_stop(30)
+	_app.challenge_session.state.score = BigNum.from_int(4838)
+	_app._on_challenge_ended(ChallengeState.Status.WON)
+	await _wait(2.6)
+	_audit_win()
+	await _shot("winlast")
+
+
+func _p_r3_hsten(skin_id: StringName) -> void:
+	await _p_hs_ten(skin_id)
+
+
+func _p_r3_splash(skin_id: StringName) -> void:
+	await _p_splash(skin_id)
