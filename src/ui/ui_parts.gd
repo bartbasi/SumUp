@@ -318,3 +318,16 @@ static func clear(node: Node) -> void:
 	for child: Node in node.get_children():
 		node.remove_child(child)
 		child.queue_free()
+
+
+## DESIGN_SYSTEM.md 7.9: the scroll deadzone, 24 px (8 dp, Android's touch slop).
+const SCROLL_DEADZONE: int = 24
+
+
+## Makes every control under node ignore the mouse, so a closing screen takes
+## no more taps.
+static func ignore_input(node: Node) -> void:
+	if node is Control:
+		(node as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child: Node in node.get_children():
+		ignore_input(child)

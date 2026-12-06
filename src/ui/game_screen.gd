@@ -61,6 +61,11 @@ var _offer: OfferPanel = null
 ## App's panels sit above the whole screen), so they show while the offer
 ## hides the HUD.
 var _notice_layer: Control = null
+## D-49: the reward lane, one overlay above the board and the HUD. A move's
+## reward plays at the board's move_started, so it waits with the move at the
+## show gate like the score and the clear notice.
+var _reward: SkinReward = null
+var _reward_held: ChainReward = null
 var _preview: SkinTileView = null
 var _chain_context: String = ""
 var _chain_preview: int = 0
@@ -106,6 +111,8 @@ func setup(session: GameSession, settings: Settings, audio: AudioService, skin: 
 	add_child(_board)
 	_board.setup(session, skin, audio)
 	_board.chain_changed.connect(_on_chain_changed)
+	if _board.has_signal(&"chain_reward_changed"):
+		_board.connect(&"chain_reward_changed", _on_chain_reward_changed)
 	_board.move_started.connect(_on_move_started)
 	_offer = OFFER_SCENE.instantiate() as OfferPanel
 	_offer.name = "Offer"
@@ -158,6 +165,11 @@ func booster_bar() -> SkinBoosterBar:
 	return _bar
 
 
+## The reward lane (D-49). For tests.
+func reward() -> SkinReward:
+	return _reward
+
+
 ## The offer panel; visible while the offer is open. For tests.
 func offer_panel() -> OfferPanel:
 	return _offer
@@ -204,7 +216,7 @@ func set_covered(covered: bool) -> void:
 
 
 func _build_skinned(skin: SkinData) -> void:
-	for old: Control in [_backdrop, _hud, _bar]:
+	for old: Control in [_backdrop, _hud, _bar, _reward]:
 		if old != null:
 			remove_child(old)
 			old.queue_free()
@@ -232,6 +244,10 @@ func _build_skinned(skin: SkinData) -> void:
 	_bar.name = "BoosterBar"
 	add_child(_bar)
 	_bar.booster_pressed.connect(_on_booster_pressed)
+	_reward = UiKit.make_reward(skin)
+	_reward.name = "Reward"
+	_reward.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_reward)
 	move_child(_offer, get_child_count() - 1)
 	move_child(_notice_layer, get_child_count() - 1)
 	_offer.setup(skin)
@@ -341,6 +357,9 @@ func _on_offer_changed(is_open: bool, _suggested: StringName) -> void:
 
 
 func _on_run_started(_result: MoveResult) -> void:
+	# A new board: the lane starts clean (the board cuts its own reward).
+	_reward_held = null
+	_rebuild_reward()
 	_chain_context = ""
 	_chain_preview = 0
 	_notice_held = null
@@ -357,6 +376,7 @@ func _on_run_started(_result: MoveResult) -> void:
 ## waits with the move at the board's gate.
 func _on_move_resolved(result: MoveResult) -> void:
 	_chain_points_pending = result.kind == MoveResult.Kind.CHAIN
+	_reward_held = result.reward
 	if _held():
 		_notice_held = result
 		return
@@ -366,6 +386,10 @@ func _on_move_resolved(result: MoveResult) -> void:
 ## The board's gate opened and the move's effects begin: show what was held,
 ## the notice first so its star leaves before the counter takes the count.
 func _on_move_started() -> void:
+	var reward: ChainReward = _reward_held
+	_reward_held = null
+	if reward != null and reward.level >= 1:
+		_reward.play(reward)
 	var result: MoveResult = _notice_held
 	_notice_held = null
 	if result != null:
@@ -396,6 +420,26 @@ func _board_rect() -> Rect2:
 	if _board.is_inside_tree():
 		return _board.get_global_rect()
 	return Rect2(_board.position, _board.size)
+
+
+## While dragging (D-49): the lane shows the chain's word, bonus and marks.
+func _on_chain_reward_changed(reward: ChainReward) -> void:
+	_reward.show_progress(reward)
+
+
+func _rebuild_reward() -> void:
+	if _reward == null:
+		return
+	var index: int = _reward.get_index()
+	remove_child(_reward)
+	_reward.queue_free()
+	_reward = UiKit.make_reward(_skin)
+	_reward.name = "Reward"
+	_reward.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_reward)
+	move_child(_reward, index)
+	_place_reward()
+
 
 
 func _on_chain_changed(chain: Array[Vector2i], preview_value: int) -> void:
@@ -483,6 +527,7 @@ func layout_in(screen: Rect2, column: Rect2, safe: Rect2 = Rect2()) -> void:
 	_board.position = Vector2(inner.position.x + (inner.size.x - width) * 0.5, region_top + maxf(0.0, region_height - height) * 0.5)
 	_board.size = Vector2(width, height)
 	_place_coffee(inner, safe.position.x - screen.position.x)
+	_place_reward()
 	_update_coffee()
 	_update_clear_rects()
 
@@ -577,3 +622,16 @@ func _width_for_height(width: float, height: float) -> float:
 	if slope <= 0.0:
 		return 0.0
 	return clampf(half + (height - at_half) / slope, 0.0, width)
+
+
+## The lane over the board and the HUD, by their rects (global when in the tree).
+func _place_reward() -> void:
+	if _reward == null or _board == null or _hud == null:
+		return
+	_reward.set_areas(_rect_of(_board), _rect_of(_hud))
+
+
+static func _rect_of(control: Control) -> Rect2:
+	if control.is_inside_tree():
+		return control.get_global_rect()
+	return Rect2(control.position, control.size)

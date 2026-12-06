@@ -231,8 +231,8 @@ func test_pause_arrangement_7_3() -> void:
 			if child is Button:
 				order.append(String(child.name))
 				variations.append((child as Button).theme_type_variation)
-		assert_eq(order, ["Resume", "Newgame", "Info", "Settings"] as Array[String], "%s: Resume, New game, Info, Settings" % skin_id)
-		assert_eq(variations, [&"PrimaryButton", &"SecondaryButton", &"SecondaryButton", &"SecondaryButton"] as Array[StringName], "%s: Resume primary, the rest secondary" % skin_id)
+		assert_eq(order, ["Resume", "Newgame", "Home", "Info", "Settings"] as Array[String], "%s: Resume, New game, Home, Info, Settings" % skin_id)
+		assert_eq(variations, [&"PrimaryButton", &"SecondaryButton", &"SecondaryButton", &"SecondaryButton", &"SecondaryButton"] as Array[StringName], "%s: Resume primary, the rest secondary" % skin_id)
 		var how: Button = content.find_child("Info", false, false) as Button
 		assert_eq(how.text, "Info", "%s: the copy, as written" % skin_id)
 		assert_true(how.custom_minimum_size.y >= skin.num(&"touch_min"), "%s: at least touch_min tall" % skin_id)
@@ -366,7 +366,7 @@ func test_splash_arrangement_7_2() -> void:
 		var about: Button = splash.find_child("About", true, false) as Button
 		var buttons: VBoxContainer = play.get_parent() as VBoxContainer
 		assert_eq(play.get_index(), 0, "%s: Play first" % skin_id)
-		assert_eq(info.get_parent().get_parent(), buttons, "%s: Info and About in one row under Play" % skin_id)
+		assert_eq(info.get_parent().get_parent().get_parent(), buttons, "%s: Info and About in one row under Challenges and High scores" % skin_id)
 		assert_eq(info.get_parent(), about.get_parent(), "%s: side by side" % skin_id)
 		assert_true(info.get_index() < about.get_index(), "%s: Info, then About" % skin_id)
 		assert_eq(buttons.get_theme_constant(&"separation"), roundi(skin.num(&"space_s")), "%s: space_s apart" % skin_id)

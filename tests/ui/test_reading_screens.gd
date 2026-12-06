@@ -69,7 +69,7 @@ func _count_tap() -> void:
 func _gdd_sections() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var text: String = FileAccess.get_file_as_string(GDD_PATH)
-	var row_name: RegEx = RegEx.create_from_string("^IN([1-9]|1[0-7])$")
+	var row_name: RegEx = RegEx.create_from_string("^IN([1-9]|1[0-9]|2[0-3])$")
 	for line: String in text.split("\n"):
 		var cells: PackedStringArray = line.split("|")
 		# The 21.2 table: | IN1 | title | text | example | result |
@@ -103,10 +103,10 @@ static func _exponent(value: int) -> int:
 
 func test_at_116_th21_content_is_gdd_21_2_word_for_word() -> void:
 	var expected: Array[Dictionary] = _gdd_sections()
-	assert_eq(expected.size(), 17, "the GDD lists seventeen sections")
+	assert_eq(expected.size(), 23, "the GDD lists 23 sections")
 	var panel: InfoPanel = _info(&"gumdrop")
 	var content: Array[Dictionary] = panel.content()
-	assert_eq(content.size(), 17, "seventeen sections")
+	assert_eq(content.size(), 23, "23 sections")
 	var total: int = 0
 	for index: int in mini(content.size(), expected.size()):
 		var section: Dictionary = content[index]
@@ -128,9 +128,11 @@ func test_at_116_th21_content_is_gdd_21_2_word_for_word() -> void:
 		var icon: StringName = section["icon"]
 		var expected_icon: StringName = [&"hammer", &"swap", &"shuffle", &"double", &"undo"][index - 8] if index >= 8 and index <= 12 else &""
 		assert_eq(icon, expected_icon, "%s booster icon" % tag)
-	assert_eq(total, 502, "502 words in all, as the GDD counts")
-	if content.size() == 17:
+	assert_eq(total, 708, "708 words in all, as the GDD counts")
+	if content.size() == 23:
 		assert_eq(content[16]["title"], "Big numbers", "IN17 is Big numbers")
+		assert_eq(content[17]["title"], "Chain bonus", "IN18 is Chain bonus")
+		assert_eq(content[22]["title"], "High scores", "IN23 is High scores")
 	assert_eq(panel.title_text(), "Info", "the screen title")
 
 
@@ -167,7 +169,7 @@ func test_at_116_example_rows_check_out_on_the_rules_model() -> void:
 			chain.append(Vector2i(index, 0))
 		assert_true(CoreRules.is_valid_chain(cells, BigNum.zero(), chain, config), "%s: a valid chain" % str(example))
 		assert_eq(CoreRules.merge_result(example), section["result"], "%s: its result is the merge result" % str(example))
-	assert_eq(chains, 3, "three chain rows")
+	assert_eq(chains, 4, "four chain rows")
 	assert_eq(changes, 1, "one change row")
 	assert_eq(NumberFormat.tile_label(10), "1024", "the label 1024")
 	assert_eq(NumberFormat.tile_label(11), "2K", "the label 2K")
@@ -187,8 +189,8 @@ func test_at_115_rows_are_real_tiles_in_each_skin() -> void:
 		var skin: SkinData = SkinCatalog.get_skin(skin_id)
 		var panel: InfoPanel = _info(skin_id)
 		var rows: Array[HBoxContainer] = panel.example_rows()
-		assert_eq(rows.size(), 4, "%s: four example rows" % skin_id)
-		var expected: Array[PackedInt64Array] = [PackedInt64Array([1, 1, 2]), PackedInt64Array([1, 1, 1]), PackedInt64Array([10, 10])]
+		assert_eq(rows.size(), 5, "%s: five example rows" % skin_id)
+		var expected: Array[PackedInt64Array] = [PackedInt64Array([1, 1, 2]), PackedInt64Array([1, 1, 1]), PackedInt64Array([10, 10]), PackedInt64Array([3]), PackedInt64Array([2, 2, 2, 2])]
 		for index: int in rows.size():
 			var row: HBoxContainer = rows[index]
 			var arrow: SkinIcon = row.get_node("Arrow") as SkinIcon
@@ -224,7 +226,7 @@ func test_spl_02_info_builds_across_frames() -> void:
 		panel.frame_budget_usec = 0
 		panel.setup(SkinCatalog.get_skin(skin_id))
 		assert_eq(panel.built_sections(), 0, "%s: setup builds no section in the tap's frame" % skin_id)
-		assert_eq(panel.content().size(), 17, "%s: content() is whole before the build" % skin_id)
+		assert_eq(panel.content().size(), 23, "%s: content() is whole before the build" % skin_id)
 		panel.play_in()
 		assert_eq(panel.modulate.a, 0.0, "%s: invisible until its first screenful" % skin_id)
 		var frames: int = 0
@@ -249,10 +251,10 @@ func test_spl_02_info_builds_across_frames() -> void:
 			panel.step(0.0)
 			frames += 1
 		assert_eq(panel.stage(), InfoPanel.Stage.DONE, "%s: then the rest builds" % skin_id)
-		assert_eq(panel.built_sections(), 17, "%s: all seventeen sections" % skin_id)
+		assert_eq(panel.built_sections(), 23, "%s: all 23 sections" % skin_id)
 
 		assert_true(frames > 2, "%s: over several frames (%d)" % [skin_id, frames])
-		assert_eq(panel.example_rows().size(), 4, "%s: the same rows as a whole build" % skin_id)
+		assert_eq(panel.example_rows().size(), 5, "%s: the same rows as a whole build" % skin_id)
 		assert_eq(panel.section_icons().size(), 5, "%s: and icons" % skin_id)
 		_assert_takes_no_input(panel.sections(), skin_id)
 

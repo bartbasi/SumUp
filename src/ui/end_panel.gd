@@ -18,10 +18,12 @@ signal home_chosen()
 ## Side of the mini tiles in the record rows (DESIGN_SYSTEM.md 7.9, 96 px
 ## since 2026-10-21 so a 5 character label reads as large as 4 did).
 const MINI_TILE: float = 96.0
+const UiCopy: GDScript = preload("res://src/design/shared/ui_copy.gd")
 
 var _summary: RunSummary = null
 var _score_label: Label = null
 var _badge: Control = null
+var _rank_badge: Control = null
 var _reason: Label = null
 var _best_caption: Label = null
 var _best_number: Label = null
@@ -53,6 +55,11 @@ func score_text() -> String:
 ## True when the New best badge shows. For tests.
 func shows_new_best() -> bool:
 	return _badge != null
+
+
+## The High score #n badge as shown, or "". For tests.
+func rank_badge_text() -> String:
+	return (_rank_badge.get_child(0) as Label).text if _rank_badge != null else ""
 
 
 ## The New best badge, on the Best score row, or null. For tests.
@@ -95,11 +102,17 @@ func _fill(skin: SkinData, summary: RunSummary) -> void:
 	var best: HBoxContainer = UiParts.hbox(skin.num(&"space_s"))
 	best.name = "BestScore"
 	_badge = null
+	_rank_badge = null
 	if summary.new_best_score:
 		_badge = UiParts.badge(skin, Copy.NEW_BEST)
 		_badge.name = "NewBest"
 		_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		best.add_child(_badge)
+	if summary.list_place >= 1:
+		_rank_badge = UiParts.badge(skin, UiCopy.BADGE_RANK.replace("{a}", str(summary.list_place)))
+		_rank_badge.name = "HighScoreRank"
+		_rank_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		best.add_child(_rank_badge)
 	_best_number = UiParts.label(skin, &"BodyLabel", NumberFormat.score(summary.best_score))
 	_best_number.name = "Number"
 	best.add_child(_best_number)
@@ -154,6 +167,10 @@ func _fit_numbers(column_width: float, width: float) -> void:
 		var badge_label: Label = _badge.get_child(0) as Label
 		var badge_width: float = UiParts.text_width(skin, badge_label.theme_type_variation, badge_label.text, skin.font_size(UiParts.role(skin, badge_label.theme_type_variation)))
 		room -= badge_width + UiParts.panel_padding(_badge, &"BadgePanel") + gap
+	if _rank_badge != null:
+		var rank_label: Label = _rank_badge.get_child(0) as Label
+		var rank_width: float = UiParts.text_width(skin, rank_label.theme_type_variation, rank_label.text, skin.font_size(UiParts.role(skin, rank_label.theme_type_variation)))
+		room -= rank_width + UiParts.panel_padding(_rank_badge, &"BadgePanel") + gap
 	UiParts.fit_label(skin, _best_number, room, skin.font_size(UiParts.role(skin, _best_number.theme_type_variation)))
 
 

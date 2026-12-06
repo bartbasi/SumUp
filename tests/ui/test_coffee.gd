@@ -430,9 +430,9 @@ func _brand_share(skin_id: StringName, records: Records) -> float:
 	return (top + heights[index] * 0.5) / float(PHONE.y)
 
 
-func test_splash_brand_stays_in_band_with_the_one_to_one_split() -> void:
-	assert_eq(SplashScreen.SPLIT_ABOVE_BRAND, 1.0, "1 to 1: above")
-	assert_eq(SplashScreen.SPLIT_BELOW_BRAND, 1.0, "1 to 1: below")
+func test_splash_brand_stays_in_band_with_the_two_to_one_split() -> void:
+	assert_eq(SplashScreen.SPLIT_ABOVE_BRAND, 2.0, "2 to 1: above")
+	assert_eq(SplashScreen.SPLIT_BELOW_BRAND, 1.0, "2 to 1: below")
 	var with_tile: Records = Records.new()
 	with_tile.best_score = BigNum.from_int(96520)
 	with_tile.best_tile = 13

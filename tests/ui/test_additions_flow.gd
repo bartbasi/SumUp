@@ -88,7 +88,7 @@ func test_at_112_info_opens_from_the_splash() -> void:
 	var panel: InfoPanel = app.top_panel() as InfoPanel
 	assert_not_null(panel, "Info opens")
 	assert_eq(panel.title_text(), "Info", "titled Info")
-	assert_eq(panel.content().size(), 17, "IN1 to IN17")
+	assert_eq(panel.content().size(), 23, "IN1 to IN23")
 	assert_eq(panel.scroll().scroll_vertical, 0, "scrolled to the top")
 	_back(app)
 	assert_true(app.open_panels().is_empty(), "back closes it")
@@ -168,7 +168,7 @@ func test_info_opens_only_once() -> void:
 
 # The splash (D-47)
 
-func test_at_147_the_splash_holds_the_gear_records_and_three_buttons() -> void:
+func test_at_147_the_splash_holds_the_gear_records_and_five_buttons() -> void:
 	_saved_with_stars()
 	var app: App = _start()
 	var splash: SplashScreen = app.splash_screen()
@@ -178,7 +178,7 @@ func test_at_147_the_splash_holds_the_gear_records_and_three_buttons() -> void:
 	var names: Array[String] = []
 	for node: Node in splash.find_children("*", "Button", true, false):
 		names.append(String(node.name))
-	assert_eq(names, ["Play", "Info", "About"] as Array[String], "Play, Info and About, in order, and nothing else")
+	assert_eq(names, ["Play", "Challenges", "HighScores", "Info", "About"] as Array[String], "Play, Challenges, High scores, Info and About, in order, and nothing else")
 	assert_eq((splash.find_child("Play", true, false) as Button).text, "Play", "Play reads the same with a run")
 	U.stop_app(_app)
 	U.remove_temp_dir(_dir)

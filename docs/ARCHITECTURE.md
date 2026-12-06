@@ -1376,7 +1376,7 @@ signal next_chosen()
 signal retry_chosen()
 signal map_chosen()
 func setup(skin: SkinData) -> void
-func show_result(status: ChallengeState.Status, stop: int, score: BigNum, target: BigNum, has_next: bool) -> void
+func show_result(status: ChallengeState.Status, stop: int, score: BigNum, target: BigNum, has_next: bool, count: int = 0) -> void   # count: the number of stops, for the "N of M" line
 
 class_name GameScreen                                      # gains a SkinReward, fed from the board's chain_reward_changed and move_started
 func reward() -> SkinReward
@@ -1384,7 +1384,7 @@ func reward() -> SkinReward
 class_name EndPanel                                        # shows "High score #n" when summary.list_place is 1 or more
 ```
 
-The App creates one HighScores, one ChallengeProgress and one ChallengeSession beside the services it already has, and loads the first two with the profile. Test seam: `var today: Callable` returns the local date as "YYYY-MM-DD" (default `Time.get_date_string_from_system()`).
+The App creates one HighScores, one ChallengeProgress and one ChallengeSession beside the services it already has, and loads the first two with the profile. Test seam: `var today: Callable` returns the local date as "YYYY-MM-DD" (default `Time.get_date_string_from_system()`). A second seam, `var defs_source: Callable`, returns the Array[ChallengeDef] the App plays (default: the stops of `ChallengeCatalog`); `start()` reads both and passes the count to `SaveService.set_stop_count`. `MapScreen.use_definitions(defs: Array[ChallengeDef])`, called before `setup`, is the same seam for the map alone.
 
 Flow, added to section 11:
 

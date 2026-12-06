@@ -36,6 +36,8 @@ signal play_chosen()
 signal info_chosen()
 signal about_chosen()
 signal settings_chosen()
+signal challenges_chosen()
+signal high_scores_chosen()
 
 const UiParts: GDScript = preload("res://src/ui/ui_parts.gd")
 const Copy: GDScript = preload("res://src/ui/screen_copy.gd")
@@ -55,7 +57,7 @@ const MINI_TILE: float = 96.0
 ## DESIGN_SYSTEM.md 7.2: the free height splits 1 to 1 above and below the
 ## brand block (2026-10-17), which keeps the brand where it was before the
 ## coffee row took its height.
-const SPLIT_ABOVE_BRAND: float = 1.0
+const SPLIT_ABOVE_BRAND: float = 2.0
 const SPLIT_BELOW_BRAND: float = 1.0
 
 ## Where the entrance is: at rest, the brand coming in before the spawn, or
@@ -79,6 +81,17 @@ var _play: Button = null
 var _info: Button = null
 var _about: Button = null
 var _coffee: Control = null
+var _challenges: Button = null
+var _high_scores: Button = null
+var _buttons_box: VBoxContainer = null
+var _halves: VBoxContainer = null
+var _explore_row: HBoxContainer = null
+var _coffee_gap: Control = null
+var _coffee_row: Control = null
+## Shrink order of DESIGN_SYSTEM.md 15.10: first the coffee row goes, then the
+## gap between the two half rows, then the sum row's tiles.
+var _coffee_hidden: bool = false
+var _gap_closed: bool = false
 var _best_score: Label = null
 var _entrance: Entrance = Entrance.REST
 var _entrance_tween: Tween = null
@@ -149,17 +162,34 @@ func setup(skin: SkinData, records: Records) -> void:
 	bottom.add_child(buttons)
 	_play = _button(skin, &"PrimaryButton", Copy.PLAY, "Play", play_chosen)
 	buttons.add_child(_play)
+	_buttons_box = buttons
+	_halves = UiParts.vbox(skin.num(&"space_s"))
+	_halves.name = "Halves"
+	buttons.add_child(_halves)
+	_explore_row = UiParts.hbox(skin.num(&"space_s"))
+	_explore_row.name = "Explore"
+	_halves.add_child(_explore_row)
+	_challenges = _button(skin, &"SecondaryButton", Copy.CHALLENGES, "Challenges", challenges_chosen)
+	_challenges.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_explore_row.add_child(_challenges)
+	_high_scores = _button(skin, &"SecondaryButton", Copy.HIGH_SCORES, "HighScores", high_scores_chosen)
+	_high_scores.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_explore_row.add_child(_high_scores)
 	var pair: HBoxContainer = UiParts.hbox(skin.num(&"space_s"))
 	pair.name = "LookUp"
-	buttons.add_child(pair)
+	_halves.add_child(pair)
 	_info = _button(skin, &"SecondaryButton", Copy.INFO, "Info", info_chosen)
 	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pair.add_child(_info)
 	_about = _button(skin, &"SecondaryButton", Copy.ABOUT, "About", about_chosen)
 	_about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pair.add_child(_about)
-	_layout_root.add_child(UiParts.spacer(skin.num(&"space_xs")))
+	_coffee_gap = UiParts.spacer(skin.num(&"space_xs"))
+	_layout_root.add_child(_coffee_gap)
 	var coffee_margin: MarginContainer = _margins(_layout_root, margin)
+	_coffee_row = coffee_margin
+	_coffee_hidden = false
+	_gap_closed = false
 	_coffee = CoffeeButton.new()
 	_coffee.call(&"setup", skin)
 	_coffee.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if UiParts.align_start(skin) else Control.SIZE_SHRINK_CENTER
@@ -272,13 +302,23 @@ func layout_in(screen: Rect2, column: Rect2) -> void:
 	_size_brand(inner)
 
 
-## 7.2 fallback: when the content is taller than the column, the sum row's
-## tiles shrink (never below 112 px) and the wordmark follows them.
+## 15.10 shrink order when the content is taller than the column: first the
+## coffee row goes (it stays in About and Pause), then the gap between the two
+## half rows closes to space_xs, then the sum row's tiles shrink (never below
+## 112 px) and the wordmark follows them. A column tall enough brings back
+## the coffee row and the gap.
 func _shrink_to_fit(height: float) -> void:
 	if _entrance != Entrance.REST:
 		return
+	_squeeze(false, false)
 	var brand_height: float = _brand_height()
 	var deficit: float = _content_height(brand_height) - height
+	if deficit > 0.0:
+		_squeeze(true, false)
+		deficit = _content_height(brand_height) - height
+	if deficit > 0.0:
+		_squeeze(true, true)
+		deficit = _content_height(brand_height) - height
 	if deficit <= 0.0 or _tile_side <= SUM_TILE_MIN:
 		return
 	var side: float = maxf(SUM_TILE_MIN, floorf(_tile_side * (brand_height - deficit) / brand_height))
@@ -286,6 +326,25 @@ func _shrink_to_fit(height: float) -> void:
 		return
 	_tile_side = side
 	_build_brand()
+
+
+## Applies the first two steps of the shrink order.
+func _squeeze(hide_coffee: bool, close_gap: bool) -> void:
+	_coffee_hidden = hide_coffee
+	_coffee_row.visible = not hide_coffee
+	_coffee_gap.visible = not hide_coffee
+	_halves.add_theme_constant_override(&"separation", roundi(_skin.num(&"space_xs") if close_gap else _skin.num(&"space_s")))
+	_gap_closed = close_gap
+
+
+## True while the coffee row is out of the splash for want of height. For tests.
+func is_coffee_hidden() -> bool:
+	return _coffee_hidden
+
+
+## True while the two half rows are closed up. For tests.
+func is_gap_closed() -> bool:
+	return _gap_closed
 
 
 ## The brand block's height: the wordmark, space_m and the sum row, whose
@@ -301,8 +360,9 @@ func _brand_height() -> float:
 func _content_height(brand_height: float) -> float:
 	var rows: int = 2 if _records != null and _records.best_tile > 0 else 1
 	var records: float = float(rows) * _skin.num(&"row_height") + float(rows - 1) * _skin.num(&"hairline")
-	var buttons: float = 2.0 * _skin.num(&"button_height") + _skin.num(&"space_s")
-	var coffee: float = _skin.num(&"space_xs") + _skin.num(&"touch_min")
+	var half_gap: float = _skin.num(&"space_xs") if _gap_closed else _skin.num(&"space_s")
+	var buttons: float = 3.0 * _skin.num(&"button_height") + _skin.num(&"space_s") + half_gap
+	var coffee: float = 0.0 if _coffee_hidden else _skin.num(&"space_xs") + _skin.num(&"touch_min")
 	return _skin.num(&"touch_min") + brand_height + records + _skin.num(&"space_l") + buttons + coffee
 
 
@@ -404,7 +464,7 @@ func _update_clear_rects() -> void:
 		return
 	var reach: float = _skin.num(&"space_s")
 	var coffee: Rect2 = _coffee.get_global_rect().grow_individual(reach, 0.0, reach, 0.0)
-	var clear: Array[Rect2] = [_brand_slot.get_global_rect(), _records_box.get_global_rect(), _play.get_global_rect(), _info.get_global_rect(), _about.get_global_rect(), coffee, _settings_button.get_global_rect()]
+	var clear: Array[Rect2] = [_brand_slot.get_global_rect(), _records_box.get_global_rect(), _play.get_global_rect(), _challenges.get_global_rect(), _high_scores.get_global_rect(), _info.get_global_rect(), _about.get_global_rect(), coffee, _settings_button.get_global_rect()]
 	_backdrop.set_clear_rects(clear)
 
 

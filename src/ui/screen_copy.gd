@@ -38,6 +38,19 @@ const SKIN: String = "Skin"
 
 ## 2026-10-13 and 2026-10-14 additions (DESIGN_SYSTEM.md 7.10).
 const PLAY: String = "Play"
+## Version 2 (GDD D-56, DESIGN_SYSTEM.md 15.9 to 15.11). Challenge and map
+## strings that the design components own come from UiCopy.
+const CHALLENGES: String = "Challenges"
+const HIGH_SCORES: String = "High scores"
+const RESTART: String = "Restart"
+const MAP: String = "Map"
+const NOW_PLAYING: String = "Now playing"
+const NO_SCORES: String = "No scores yet. Finish a run to start the list."
+const DASH: String = "-"
+const BEATEN: String = "Beaten"
+const PLAY_STOP: String = "Play"
+const PROGRESS: String = "%d of %d"
+const ALL_BEATEN: String = "All %d beaten"
 const INFO: String = "Info"
 const ABOUT: String = "About"
 ## About's source code line (7.13): plain text, not a link, never cased.
@@ -124,10 +137,10 @@ static func info_sections() -> Array[Dictionary]:
 		_section("Make a chain", "Slide across touching tiles, diagonals too, starting with two equal ones. Each next tile must match the last one or double it. A tile that does not fit simply does not join.", [1, 1, 2], 3),
 		_section("Merge", "Lift your finger to merge, or lift on one tile to cancel. The tiles add up and round down to a tile number, so 2, 2, 2 makes 4. The new tile lands where your chain ended.", [1, 1, 1], 2),
 		_section("While you drag", "While you drag, you see the tile your chain will make, and the tiles that can join next are highlighted. Slide back onto the previous tile to drop the last one."),
-		_section("Points", "A chain scores the sum of its tiles, so 2, 2, 2 scores 6 although it makes 4. Only chains score. Your score never drops below zero."),
+		_section("Points", "A chain scores the sum of its tiles, so 2, 2, 2 scores 6 although it makes 4. Longer chains earn a bonus on top. Only chains score, and your score never drops below zero."),
 		_section("New tiles", "Tiles above fall into the gaps, and new tiles drop in from the top. New tiles are 2 to 16 at first and move up as your highest tile grows."),
 		_section("Moving up", "When your highest tile reaches 2K (2048), and each time it doubles after that, the smallest number stops dropping in and its tiles clear from the board. Cleared tiles score no points.", [10, 10], 11),
-		_section("Stars", "Each number that stops dropping in earns a star, once per run. Every 3 stars give you a free booster: the next booster you use costs nothing. Stars and free boosters end with the run."),
+		_section("Stars", "Each number that stops dropping in earns a star, and so does each chain of 8 or more tiles. Every 3 stars give a free booster: your next booster costs nothing. Stars and free boosters end with the run."),
 		_section("Boosters", "Boosters are paid from your score and never add points. Prices follow your highest tile, and a booster you can't afford is switched off. To cancel before you tap a tile, tap the booster again: nothing is charged."),
 		_section("Hammer", "Tap Hammer, then a tile to smash it. The tiles above fall and a new tile drops in.", [], 0, &"hammer"),
 		_section("Swap", "Tap Swap, then two tiles anywhere on the board, and they trade places. The two must be different numbers.", [], 0, &"swap"),
@@ -138,6 +151,12 @@ static func info_sections() -> Array[Dictionary]:
 		_section("Records", "Best score and Best tile are kept across runs, and spending never lowers them. When a run ends you see its score, its highest tile and New best if you beat your Best score."),
 		_section("Saving and settings", "Your run saves after every move, and Play takes you back to it. New game in Pause starts over. Pick a skin and turn sound on or off in Settings."),
 		_section("Big numbers", "Big tiles are shortened: 2048 shows as 2K, then come M, B, T and Q. After Q, labels go on with letters: aa, ab and so on. More letters means a bigger number."),
+		_section("Chain bonus", "Chains of 4 or more tiles earn bonus points on top of their sum, in steps at 4, 8, 12, 16 tiles and so on. A chain with 3 or more different numbers earns more.", [2, 2, 2, 2], 4),
+		_section("Long chains", "A chain of 8 or more tiles earns a star, and a chain of 16 or more also earns a free booster. Undo takes back the star and free booster that chain earned, so they cannot be earned twice."),
+		_section("Challenges", "Challenges are short puzzles. Reach the target score within the moves you are given, with no boosters. Try as often as you like."),
+		_section("Next tiles", "In a challenge, the tiles about to drop in are shown above each column, nearest first. Nothing is random, so you can plan around them. The nearest one lands lowest."),
+		_section("The map", "The map shows the 30 challenges as stops on a path. Beaten stops light up and the next one is marked. If you are stuck, three more stops stay open."),
+		_section("High scores", "High scores lists your 10 best runs on this phone, with the score, the highest tile and the date. A run is listed when it ends or when you start a new game. Challenges are not listed."),
 	]
 
 

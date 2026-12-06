@@ -26,6 +26,15 @@ class_name App extends Control
 ##   inside About first; closing Pause resumes); else on the play screen open
 ##   Pause; else (the splash, the end of run panel) quit after saving, which
 ##   leaves a held run saved as it was. On desktop, Escape does the same.
+## - Version 2 (docs/ARCHITECTURE.md 18.7, flow 13 to 21): the splash has five
+##   buttons. Challenges shows MapScreen in place of the splash (the splash
+##   stays, hidden, with the held run). A challenge plays on ChallengeScreen
+##   with one ChallengeSession; a win marks the stop beaten and queues the
+##   profile before the win panel shows. A challenge never reads or writes
+##   the saved run, a held run included. Home in Pause saves the run, takes it
+##   out of the session and shows the splash holding it. A run enters the high
+##   score list on run_ended and on New game confirmed (the saved run is
+##   deleted first, then the list is written).
 ## - Skin switch: a new theme, apply_skin on every live screen and panel, and
 ##   a cross-fade from a still of the old look over the new skin's
 ##   skin_switch motion.
@@ -38,6 +47,10 @@ const CONFIRM_SCENE: PackedScene = preload("res://scenes/ui/confirm_dialog.tscn"
 const END_SCENE: PackedScene = preload("res://scenes/ui/end_panel.tscn")
 const INFO_SCENE: PackedScene = preload("res://scenes/ui/info_panel.tscn")
 const ABOUT_SCENE: PackedScene = preload("res://scenes/ui/about_panel.tscn")
+const HIGH_SCORES_SCENE: PackedScene = preload("res://scenes/ui/high_scores_panel.tscn")
+const MAP_SCENE: PackedScene = preload("res://scenes/ui/map_screen.tscn")
+const CHALLENGE_SCENE: PackedScene = preload("res://scenes/ui/challenge_screen.tscn")
+const CHALLENGE_END_SCENE: PackedScene = preload("res://scenes/ui/challenge_end_panel.tscn")
 const Copy: GDScript = preload("res://src/ui/screen_copy.gd")
 
 ## Test seam: the save folder. Tests set a temp folder inside user:// before
@@ -46,6 +59,11 @@ var save_folder: String = "user://"
 ## Test seam: when valid, called instead of quitting, so a test can see the
 ## quit without ending the test run. The game never sets it.
 var quit_handler: Callable = Callable()
+## Test seam (TH27): returns the local date as "YYYY-MM-DD". The game never changes it.
+var today: Callable = func() -> String: return Time.get_date_string_from_system()
+## Test seam: when valid, returns the Array[ChallengeDef] the map and the
+## challenges use, stop 1 first, in place of ChallengeCatalog. The game never sets it.
+var defs_source: Callable = Callable()
 
 var config: GameConfig = null
 var records: Records = null
@@ -56,12 +74,17 @@ var settings: Settings = null
 var save: SaveService = null
 var audio: AudioService = null
 var session: GameSession = null
+var challenge_session: ChallengeSession = null
 var skin: SkinData = null
 
 var _screen_layer: Control = null
 var _panel_layer: Control = null
 var _game: GameScreen = null
 var _splash: SplashScreen = null
+var _map: MapScreen = null
+var _challenge: ChallengeScreen = null
+## The stop being played, 0 outside a challenge.
+var _challenge_stop: int = 0
 ## The valid saved run loaded at launch, held until Play (flow 1 and 2).
 var _held_run: RunState = null
 ## Open panels, the top one last.
@@ -92,6 +115,9 @@ func start() -> void:
 	challenges = ChallengeProgress.new()
 	settings = Settings.new()
 	save = SaveService.new(save_folder)
+	if defs_source.is_valid():
+		# The test seam: the beaten list is checked against these stops.
+		save.set_stop_count(_defs().size())
 	save.load_profile(settings, records, high_scores, challenges)
 	skin = SkinCatalog.get_skin(settings.skin_id)
 	if skin.id != settings.skin_id:
@@ -101,6 +127,7 @@ func start() -> void:
 	add_child(audio)
 	audio.set_enabled(settings.sound_on)
 	session = GameSession.new(config, null, records)
+	challenge_session = ChallengeSession.new(config)
 	theme = UiKit.build_theme(skin)
 	_screen_layer = _layer("Screens")
 	_panel_layer = _layer("Panels")
@@ -109,6 +136,8 @@ func start() -> void:
 	settings.skin_changed.connect(_on_skin_changed)
 	session.save_requested.connect(_on_save_requested)
 	session.run_ended.connect(_on_run_ended)
+	challenge_session.save_requested.connect(_on_challenge_save_requested)
+	challenge_session.challenge_ended.connect(_on_challenge_ended)
 	if is_inside_tree():
 		get_tree().quit_on_go_back = false
 
@@ -131,6 +160,24 @@ func splash_screen() -> SplashScreen:
 	return _splash
 
 
+func map_screen() -> MapScreen:
+	return _map
+
+
+func challenge_screen() -> ChallengeScreen:
+	return _challenge
+
+
+## The run the splash holds for Play, or null. For tests.
+func held_run() -> RunState:
+	return _held_run
+
+
+## The stop being played, 0 outside a challenge.
+func challenge_stop() -> int:
+	return _challenge_stop
+
+
 ## True while the splash holds a saved run for Play.
 func has_held_run() -> bool:
 	return _held_run != null
@@ -148,6 +195,8 @@ func top_panel() -> Control:
 # Screens.
 
 func _show_game() -> void:
+	_free_map()
+	_free_challenge()
 	if _splash != null:
 		_screen_layer.remove_child(_splash)
 		_splash.queue_free()
@@ -165,6 +214,8 @@ func _show_game() -> void:
 
 ## Shows the splash anew, with its entrance (launch and Home).
 func _show_splash() -> void:
+	_free_map()
+	_free_challenge()
 	if _game != null:
 		_screen_layer.remove_child(_game)
 		_game.queue_free()
@@ -177,6 +228,9 @@ func _show_splash() -> void:
 		_splash.info_chosen.connect(open_info)
 		_splash.about_chosen.connect(open_about)
 		_splash.settings_chosen.connect(open_settings)
+		_splash.challenges_chosen.connect(_show_map)
+		_splash.high_scores_chosen.connect(open_high_scores)
+	_splash.visible = true
 	_splash.setup(skin, records)
 	_splash.play_entrance()
 
@@ -200,6 +254,155 @@ func _start_new_game() -> void:
 	_close_all_panels()
 	_show_game()
 	session.start_new_run()
+
+
+func _free_map() -> void:
+	if _map != null:
+		_screen_layer.remove_child(_map)
+		_map.queue_free()
+		_map = null
+
+
+func _free_challenge() -> void:
+	if _challenge != null:
+		_screen_layer.remove_child(_challenge)
+		_challenge.queue_free()
+		_challenge = null
+	_challenge_stop = 0
+
+
+# Challenges (flow 16 and 17).
+
+## The challenges, stop 1 first: the test seam, or the shipped catalog.
+func _defs() -> Array[ChallengeDef]:
+	if defs_source.is_valid():
+		var made: Variant = defs_source.call()
+		var out: Array[ChallengeDef] = []
+		if made is Array:
+			for item: Variant in made:
+				if item is ChallengeDef:
+					out.append(item)
+		return out
+	return MapScreen.catalog_definitions()
+
+
+func _def_of(stop: int) -> ChallengeDef:
+	for def: ChallengeDef in _defs():
+		if def.stop == stop:
+			return def
+	return null
+
+
+## Flow 16: the map in place of the splash. The splash stays, hidden, holding
+## the saved run; its files are not touched.
+func _show_map() -> void:
+	if _splash == null and _map == null and _challenge == null:
+		return
+	if _map != null or not _panels.is_empty():
+		return
+	_free_challenge()
+	if _splash != null:
+		_splash.visible = false
+	_map = MAP_SCENE.instantiate() as MapScreen
+	_map.name = "Map"
+	_map.use_definitions(_defs())
+	_screen_layer.add_child(_map)
+	_map.setup(skin, challenges, config)
+	_map.play_chosen.connect(_start_challenge)
+	_map.closed.connect(_close_map)
+	_map.play_in()
+
+
+## Back from the map: the splash again, at rest.
+func _close_map() -> void:
+	_free_map()
+	if _splash != null:
+		_splash.visible = true
+	else:
+		_show_splash()
+
+
+## Flow 17: Play on a stop's card. A locked or unknown stop is refused.
+func _start_challenge(stop: int) -> void:
+	var def: ChallengeDef = _def_of(stop)
+	if def == null or challenges.state_of(stop, _defs().size(), config) == ChallengeProgress.StopState.LOCKED:
+		return
+	_free_map()
+	_close_all_panels()
+	if _challenge == null:
+		_challenge = CHALLENGE_SCENE.instantiate() as ChallengeScreen
+		_challenge.name = "Challenge"
+		_screen_layer.add_child(_challenge)
+		_challenge.setup(challenge_session, settings, audio, skin)
+		_challenge.board().set_show_gate(save.is_idle)
+		_challenge.pause_requested.connect(open_pause)
+	_challenge.set_stop_count(_defs().size())
+	_challenge_stop = stop
+	challenge_session.start_challenge(def)
+
+
+## A win (the only challenge move that asks to save): the stop is beaten and
+## the profile is queued. The board holds the move until it is on disk, so the
+## win panel only ever shows after the beaten list was written (D-57).
+func _on_challenge_save_requested() -> void:
+	var def: ChallengeDef = challenge_session.definition()
+	if def == null or def.stop < 1 or def.stop > _defs().size():
+		return
+	challenges.mark_beaten(def.stop)
+	_queue_profile()
+
+
+func _on_challenge_ended(status: ChallengeState.Status) -> void:
+	var def: ChallengeDef = challenge_session.definition()
+	if def == null:
+		return
+	_close_all_panels()
+	var panel: ChallengeEndPanel = _open_panel(CHALLENGE_END_SCENE) as ChallengeEndPanel
+	panel.setup(skin)
+	var has_next: bool = _def_of(def.stop + 1) != null
+	panel.show_result(status, def.stop, challenge_session.state.score, def.target, has_next, _defs().size())
+	panel.next_chosen.connect(_next_challenge)
+	panel.retry_chosen.connect(_retry_challenge)
+	panel.map_chosen.connect(_leave_to_map)
+	panel.play_in()
+
+
+## Next challenge: the stop after this one, which is open or beaten by the rule
+## of D-55. A locked one (a damaged state) goes to the map instead.
+func _next_challenge() -> void:
+	var next_stop: int = _challenge_stop + 1
+	if _def_of(next_stop) == null or challenges.state_of(next_stop, _defs().size(), config) == ChallengeProgress.StopState.LOCKED:
+		_leave_to_map()
+		return
+	_close_all_panels()
+	_challenge_stop = next_stop
+	challenge_session.start_challenge(_def_of(next_stop))
+
+
+## Try again, and Restart in Pause: the attempt from its start, no question.
+func _retry_challenge() -> void:
+	_close_all_panels()
+	challenge_session.restart()
+
+
+## Map: the attempt is dropped with no question and the map shows.
+func _leave_to_map() -> void:
+	_close_all_panels()
+	if _challenge != null:
+		_challenge.board().cancel_drag()
+	challenge_session.leave()
+	_free_challenge()
+	_show_map()
+
+
+## Flow 15: the list over the splash, with the held run as the live row.
+func open_high_scores() -> void:
+	if _splash == null or not _splash.visible or top_panel() is HighScoresPanel:
+		return
+	var panel: HighScoresPanel = _open_panel(HIGH_SCORES_SCENE) as HighScoresPanel
+	panel.setup(skin, high_scores, _held_run, config)
+	panel.closed.connect(_close_panel.bind(panel))
+	panel.play_in()
 
 
 # Panels.
@@ -235,13 +438,18 @@ func _close_all_panels() -> void:
 ## Opens Pause over the play screen (flow 9). The drag and targeting are
 ## cancelled first. Ignored when a panel is already open.
 func open_pause() -> void:
-	if _game == null or not _panels.is_empty():
+	if (_game == null and _challenge == null) or not _panels.is_empty():
 		return
 	_interrupt()
 	var pause: PausePanel = _open_panel(PAUSE_SCENE) as PausePanel
-	pause.setup(skin)
+	pause.setup(skin, PausePanel.Mode.CHALLENGE if _challenge != null else PausePanel.Mode.RUN)
 	pause.resume_chosen.connect(_close_panel.bind(pause))
-	pause.new_game_chosen.connect(_ask_new_game)
+	if _challenge != null:
+		pause.restart_chosen.connect(_retry_challenge)
+		pause.map_chosen.connect(_leave_to_map)
+	else:
+		pause.new_game_chosen.connect(_ask_new_game)
+		pause.home_chosen.connect(_go_home_from_run)
 	pause.settings_chosen.connect(open_settings)
 	pause.info_chosen.connect(open_info)
 	pause.play_in()
@@ -285,7 +493,7 @@ func _ask_new_game() -> void:
 		return
 	var dialog: ConfirmDialog = _open_panel(CONFIRM_SCENE) as ConfirmDialog
 	dialog.setup(skin, Copy.CONFIRM_TITLE, Copy.CONFIRM_BODY, Copy.NEW_GAME, Copy.CANCEL)
-	dialog.confirmed.connect(_start_new_game)
+	dialog.confirmed.connect(_confirm_new_game)
 	dialog.cancelled.connect(_close_panel.bind(dialog))
 	dialog.play_in()
 
@@ -305,7 +513,8 @@ func _on_save_requested() -> void:
 ## while one is in progress, so an ended run is never written again. For app
 ## pause, focus loss, close and quit, when the process may end at any moment.
 func _save_all() -> void:
-	if session.is_run_in_progress():
+	# A challenge never writes a run file, and a held run is left as it is (flow 18).
+	if _challenge == null and session.is_run_in_progress():
 		_note_run_save(save.save_run(session.state))
 	_note_profile_save(save.save_profile(settings, records, high_scores, challenges))
 
@@ -328,6 +537,7 @@ func _note_profile_save(ok: bool) -> void:
 ## delete_run waits for any queued write, so the ended run cannot come back.
 func _on_run_ended(summary: RunSummary) -> void:
 	save.delete_run()
+	summary.list_place = _submit_to_list(summary.peak_score, summary.run_highest)
 	_queue_profile()
 	_close_all_panels()
 	var panel: EndPanel = _open_panel(END_SCENE) as EndPanel
@@ -336,6 +546,42 @@ func _on_run_ended(summary: RunSummary) -> void:
 	panel.new_game_chosen.connect(_start_new_game)
 	panel.home_chosen.connect(_go_home)
 	panel.play_in()
+
+
+## Flow 14 (D-51): a run enters the list. The caller deleted the saved run
+## first, so a kill between the two never leaves a run that could end twice.
+## Returns the place (0 when it did not enter).
+func _submit_to_list(peak: BigNum, tile: int) -> int:
+	if peak == null:
+		return 0
+	return high_scores.submit(peak, tile, str(today.call()), config)
+
+
+## New game confirmed in Pause (D-34): the discarded run enters the list,
+## its file deleted first, the list written next, then the new run starts.
+func _confirm_new_game() -> void:
+	if session.is_run_in_progress():
+		var state: RunState = session.state
+		var peak: BigNum = state.peak_score if state.peak_score != null else state.score
+		save.delete_run()
+		_submit_to_list(peak, state.run_highest)
+		_queue_profile()
+	_start_new_game()
+
+
+## Flow 13 (D-56): Home in a run's Pause. The drag and targeting are dropped,
+## the run and the profile are saved at once, the run leaves the session and
+## is held as at launch, and the splash shows. Nothing enters the list.
+func _go_home_from_run() -> void:
+	if _game == null or not session.is_run_in_progress():
+		return
+	_close_all_panels()
+	_interrupt()
+	_save_all()
+	var suspended: RunState = session.suspend()
+	if suspended != null:
+		_held_run = suspended
+	_show_splash()
 
 
 ## Home on the end of run panel: the splash, with no run to hold.
@@ -364,6 +610,10 @@ func _on_skin_changed(skin_id: StringName) -> void:
 		_game.apply_skin(skin)
 	if _splash != null:
 		_splash.apply_skin(skin)
+	if _map != null:
+		_map.apply_skin(skin)
+	if _challenge != null:
+		_challenge.apply_skin(skin)
 	for panel: Control in _panels:
 		panel.call(&"apply_skin", skin)
 	_fade_still()
@@ -436,6 +686,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _interrupt() -> void:
 	if _game != null:
 		_game.board().cancel_drag()
+	if _challenge != null:
+		_challenge.board().cancel_drag()
 	session.cancel_targeting()
 
 
@@ -452,10 +704,17 @@ func _on_back() -> void:
 	var top: Control = top_panel()
 	if top is AboutPanel and (top as AboutPanel).close_license():
 		return
-	if top is ConfirmDialog or top is AboutPanel or top is InfoPanel or top is SettingsPanel or top is PausePanel:
+	if top is ConfirmDialog or top is AboutPanel or top is InfoPanel or top is SettingsPanel or top is PausePanel or top is HighScoresPanel:
 		_close_panel(top)
 		return
-	if top == null and _game != null:
+	if top is ChallengeEndPanel:
+		_leave_to_map()
+		return
+	if top == null and _map != null:
+		if not _map.close_card():
+			_close_map()
+		return
+	if top == null and (_game != null or _challenge != null):
 		open_pause()
 		return
 	_save_all()
