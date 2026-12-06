@@ -600,3 +600,70 @@ func test_back_on_every_new_screen() -> void:
 	assert_true(app.open_panels().is_empty(), "back on Pause resumes")
 	assert_not_null(app.challenge_screen(), "the attempt goes on")
 	assert_true(_quits.is_empty(), "never a quit")
+
+
+# Review round 2 (15.17): S4, S5, S6, S8
+
+func test_s6_empty_and_short_lists_get_their_state() -> void:
+	for skin_id: StringName in SkinCatalog.IDS:
+		var empty: HighScoresPanel = _panel(skin_id, HighScores.new(), null)
+		assert_not_null(empty.empty_icon(), "%s: a trophy above an empty list" % skin_id)
+		assert_eq(empty.empty_icon().custom_minimum_size, Vector2(96.0, 96.0), "%s: 96 px" % skin_id)
+		assert_eq(empty.hint_text(), "", "%s: no hint line on an empty list" % skin_id)
+		var list: HighScores = HighScores.new()
+		var row: HighScoreRow = HighScoreRow.new()
+		row.score = BigNum.from_int(900)
+		row.tile = 3
+		row.date = "2026-12-05"
+		list.rows.append(row)
+		var short: HighScoresPanel = _panel(skin_id, list, null)
+		assert_eq(short.hint_text(), SkinCatalog.get_skin(skin_id).cased(&"body", "Beat it. The next run goes here."), "%s: the line under a short list" % skin_id)
+		for index: int in 2:
+			var more: HighScoreRow = row.copy()
+			more.score = BigNum.from_int(800 - index)
+			list.rows.append(more)
+		assert_eq(_panel(skin_id, list, null).hint_text(), "", "%s: three rows need no hint" % skin_id)
+
+
+func test_s8_gumdrops_now_playing_row_uses_bg_text() -> void:
+	var live: RunState = U.run(U.board_p(), 41286, PackedInt64Array(), 0, 8, 0, 0)
+	for skin_id: StringName in SkinCatalog.IDS:
+		var skin: SkinData = SkinCatalog.get_skin(skin_id)
+		var panel: HighScoresPanel = _panel(skin_id, HighScores.new(), live)
+		var box: Control = panel.row_boxes()[0]
+		var score: Label = box.find_child("Score", true, false) as Label
+		var rank: Label = box.find_child("Rank", true, false) as Label
+		if skin_id == &"gumdrop":
+			assert_true(score.has_theme_color_override(&"font_color") and score.get_theme_color(&"font_color") == skin.color(&"bg"), "gumdrop: the score is bg on the yellow")
+			assert_true(rank.get_theme_color(&"font_color") == skin.color(&"bg"), "gumdrop: and the rank")
+		else:
+			assert_false(score.has_theme_color_override(&"font_color"), "%s: unchanged" % skin_id)
+
+
+func test_s5_a_long_best_score_drops_to_its_own_line() -> void:
+	for skin_id: StringName in SkinCatalog.IDS:
+		var skin: SkinData = SkinCatalog.get_skin(skin_id)
+		var host: Control = U.stage(PHONE, skin_id)
+		_hosts.append(host)
+		var panel: EndPanel = (load("res://scenes/ui/end_panel.tscn") as PackedScene).instantiate() as EndPanel
+		host.add_child(panel)
+		panel.setup(skin)
+		var summary: RunSummary = RunSummary.new()
+		summary.final_score = BigNum.parse("9221253119629040934", 100)
+		summary.peak_score = summary.final_score
+		summary.best_score = summary.final_score
+		summary.new_best_score = true
+		summary.best_tile = 56
+		summary.run_highest = 56
+		summary.list_place = 3
+		panel.show_summary(summary)
+		var safe: Rect2 = U.safe_rect(PHONE)
+		panel.layout_in(Rect2(Vector2.ZERO, Vector2(PHONE)), SafeArea.column_in(safe, skin), UiParts.card_floats(skin))
+		assert_true(panel.best_score_on_own_line(), "%s: two badges and a long score drop the score to its own line" % skin_id)
+		summary.new_best_score = false
+		summary.list_place = 0
+		summary.best_score = BigNum.from_int(1200)
+		summary.final_score = BigNum.from_int(1200)
+		panel.show_summary(summary)
+		panel.layout_in(Rect2(Vector2.ZERO, Vector2(PHONE)), SafeArea.column_in(safe, skin), UiParts.card_floats(skin))
+		assert_false(panel.best_score_on_own_line(), "%s: a short score stays on the row" % skin_id)

@@ -579,3 +579,27 @@ func test_the_reward_lane_is_fed_while_dragging_in_a_challenge() -> void:
 	V.gate(app)
 	assert_eq(app.challenge_session.state.score.to_int(), 37, "points 37: sum 32 and bonus 5")
 	assert_eq(app.challenge_session.stars(), 0, "no stars")
+
+
+# M4: the win stamp's place (15.17)
+
+func test_m4_the_stamp_is_left_in_slate_and_centered_elsewhere() -> void:
+	for skin_id: StringName in SkinCatalog.IDS:
+		var skin: SkinData = SkinCatalog.get_skin(skin_id)
+		var host: Control = U.stage(Vector2i(1080, 2400), skin_id)
+		var panel: ChallengeEndPanel = (load("res://scenes/ui/challenge_end_panel.tscn") as PackedScene).instantiate() as ChallengeEndPanel
+		host.add_child(panel)
+		panel.setup(skin)
+		panel.show_result(ChallengeState.Status.WON, 1, BigNum.from_int(85), BigNum.from_int(85), true, 30)
+		var holder: HBoxContainer = panel.find_child("StampHolder", true, false) as HBoxContainer
+		assert_not_null(holder, "%s: a stamp holder" % skin_id)
+		assert_false(holder.clip_contents, "%s: the burst is not clipped" % skin_id)
+		var expected: int = BoxContainer.ALIGNMENT_BEGIN if skin_id == &"slate" else BoxContainer.ALIGNMENT_CENTER
+		assert_eq(holder.alignment, expected, "%s: the stamp's alignment" % skin_id)
+		# Where the container would put it, from its sizes: the left edge for Slate.
+		var stamp: Control = panel.stamp()
+		var width: float = 800.0
+		var x: float = 0.0 if holder.alignment == BoxContainer.ALIGNMENT_BEGIN else (width - stamp.custom_minimum_size.x) * 0.5
+		assert_eq(x == 0.0, skin_id == &"slate", "%s: x is %d, at the text edge only in Slate" % [skin_id, roundi(x)])
+		assert_eq(stamp.custom_minimum_size.x, skin.num(&"win_stamp"), "%s: the stamp keeps its size" % skin_id)
+		U.free_stage(host)

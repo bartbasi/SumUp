@@ -11,6 +11,9 @@ class_name HighScoresPanel extends "res://src/ui/reading_screen.gd"
 const UiCopy: GDScript = preload("res://src/design/shared/ui_copy.gd")
 ## DESIGN_SYSTEM.md 7.9: the mini tile in a list row.
 const MINI_TILE: float = 96.0
+## DESIGN_SYSTEM.md 15.17: the trophy above an empty list, and the lists that get a hint.
+const EMPTY_ICON: float = 96.0
+const SHORT_LIST_ROWS: int = 3
 
 var _high_scores: HighScores = null
 var _live: RunState = null
@@ -20,6 +23,8 @@ var _shown: Array[PackedStringArray] = []
 var _score_labels: Array[Label] = []
 var _row_boxes: Array[Control] = []
 var _empty: Label = null
+var _empty_icon: SkinIcon = null
+var _hint: Label = null
 
 
 func setup(skin: SkinData, high_scores: HighScores, live: RunState, config: GameConfig) -> void:
@@ -33,12 +38,29 @@ func setup(skin: SkinData, high_scores: HighScores, live: RunState, config: Game
 	_score_labels = []
 	_row_boxes = []
 	_empty = null
+	_empty_icon = null
 	if _rows.is_empty():
+		_sections.add_child(UiParts.spacer(skin.num(&"space_xl")))
+		_empty_icon = UiKit.make_icon(skin)
+		_empty_icon.name = "EmptyIcon"
+		_empty_icon.custom_minimum_size = Vector2(EMPTY_ICON, EMPTY_ICON)
+		_empty_icon.size = Vector2(EMPTY_ICON, EMPTY_ICON)
+		_empty_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_empty_icon.set_icon(&"trophy")
+		_empty_icon.set_look(SkinIcon.LOOK_NORMAL)
+		_empty_icon.set_color(skin.color(&"ink_muted"))
+		_sections.add_child(_empty_icon)
 		_empty = UiParts.paragraph(skin, &"MutedLabel", Copy.NO_SCORES, HORIZONTAL_ALIGNMENT_CENTER)
 		_empty.name = "Empty"
 		_sections.add_child(_empty)
 	for index: int in _rows.size():
 		_sections.add_child(_row(skin, index + 1, _rows[index]))
+	_hint = null
+	if not _rows.is_empty() and _rows.size() < SHORT_LIST_ROWS:
+		_sections.add_child(UiParts.spacer(skin.num(&"space_l")))
+		_hint = UiParts.paragraph(skin, &"MutedLabel", Copy.SHORT_LIST, HORIZONTAL_ALIGNMENT_CENTER)
+		_hint.name = "Hint"
+		_sections.add_child(_hint)
 	_quiet(_sections)
 	_layout()
 
@@ -59,6 +81,16 @@ func empty_text() -> String:
 	return _empty.text if _empty != null else ""
 
 
+## The line under a short list ("Beat it. ..."), or "". For tests.
+func hint_text() -> String:
+	return _hint.text if _hint != null else ""
+
+
+## The trophy above an empty list, or null. For tests.
+func empty_icon() -> SkinIcon:
+	return _empty_icon
+
+
 ## The row boxes, in order. For tests.
 func row_boxes() -> Array[Control]:
 	return _row_boxes
@@ -75,11 +107,17 @@ func _row(skin: SkinData, rank: int, row: HighScoreRow) -> Control:
 	var rank_label: Label = UiParts.label(skin, &"BodyLabel", str(rank), HORIZONTAL_ALIGNMENT_LEFT)
 	rank_label.name = "Rank"
 	rank_label.custom_minimum_size = Vector2(skin.num(&"list_rank_w"), 0.0)
+	# Gumdrop's Now playing row is yellow: its text is bg on it (15.17).
+	var on_yellow: bool = row.live and skin.id == &"gumdrop"
+	if on_yellow:
+		rank_label.add_theme_color_override(&"font_color", skin.color(&"bg"))
 	line.add_child(rank_label)
 	var score: Label = UiParts.label(skin, &"BodyLabel", NumberFormat.score(row.score), HORIZONTAL_ALIGNMENT_LEFT)
 	score.name = "Score"
 	score.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	score.clip_text = true
+	if on_yellow:
+		score.add_theme_color_override(&"font_color", skin.color(&"bg"))
 	line.add_child(score)
 	_score_labels.append(score)
 	var tile_text: String = Copy.DASH

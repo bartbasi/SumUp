@@ -104,12 +104,18 @@ func _fill(skin: SkinData) -> void:
 	_content.add_child(_title_label)
 	_stamp = null
 	if won:
-		var holder: CenterContainer = CenterContainer.new()
+		# Slate's stamp sits at the text's left edge, the others stay centered
+		# (15.17, M4). The holder never clips: the burst reaches past the stamp.
+		var holder: HBoxContainer = HBoxContainer.new()
+		holder.alignment = BoxContainer.ALIGNMENT_BEGIN if UiParts.ruled(skin) else BoxContainer.ALIGNMENT_CENTER
+		holder.clip_contents = false
 		holder.name = "StampHolder"
 		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_content.add_child(holder)
 		_stamp = UiKit.make_win_stamp(skin)
 		_stamp.name = "Stamp"
+		_stamp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_stamp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		holder.add_child(_stamp)
 		_stamp.setup(skin)
 		holder.custom_minimum_size = Vector2(0.0, skin.num(&"win_stamp"))

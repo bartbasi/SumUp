@@ -26,6 +26,8 @@ var _badge: Control = null
 var _rank_badge: Control = null
 var _reason: Label = null
 var _best_caption: Label = null
+var _best_box: HBoxContainer = null
+var _best_line: HBoxContainer = null
 var _best_number: Label = null
 
 
@@ -119,6 +121,14 @@ func _fill(skin: SkinData, summary: RunSummary) -> void:
 	var best_row: HBoxContainer = UiParts.record_row(skin, Copy.BEST_SCORE, best)
 	_best_caption = best_row.get_child(0) as Label
 	rows.add_child(best_row)
+	# A long Best score drops to its own line under the caption when the row
+	# would be tighter than space_s (15.17); _fit_numbers moves it.
+	_best_box = best
+	_best_line = UiParts.hbox(skin.num(&"space_s"))
+	_best_line.name = "BestScoreLine"
+	_best_line.alignment = BoxContainer.ALIGNMENT_END if not UiParts.ruled(skin) else BoxContainer.ALIGNMENT_BEGIN
+	_best_line.visible = false
+	rows.add_child(_best_line)
 	rows.add_child(UiParts.divider())
 	rows.add_child(UiParts.record_row(skin, Copy.BEST_TILE, UiParts.tile(skin, summary.best_tile, MINI_TILE)))
 	rows.add_child(UiParts.divider())
@@ -171,7 +181,27 @@ func _fit_numbers(column_width: float, width: float) -> void:
 		var rank_label: Label = _rank_badge.get_child(0) as Label
 		var rank_width: float = UiParts.text_width(skin, rank_label.theme_type_variation, rank_label.text, skin.font_size(UiParts.role(skin, rank_label.theme_type_variation)))
 		room -= rank_width + UiParts.panel_padding(_rank_badge, &"BadgePanel") + gap
-	UiParts.fit_label(skin, _best_number, room, skin.font_size(UiParts.role(skin, _best_number.theme_type_variation)))
+	var number_size: int = skin.font_size(UiParts.role(skin, _best_number.theme_type_variation))
+	var natural: float = UiParts.text_width(skin, _best_number.theme_type_variation, _best_number.text, number_size)
+	_set_best_on_own_line(natural > room - gap)
+	UiParts.fit_label(skin, _best_number, width if _best_on_own_line() else room, number_size)
+
+
+## True while the Best score number sits on its own line.
+func _best_on_own_line() -> bool:
+	return _best_number != null and _best_number.get_parent() == _best_line
+
+
+func best_score_on_own_line() -> bool:
+	return _best_on_own_line()
+
+
+func _set_best_on_own_line(own: bool) -> void:
+	if _best_line == null or _best_number == null or _best_on_own_line() == own:
+		return
+	_best_number.get_parent().remove_child(_best_number)
+	(_best_line if own else _best_box).add_child(_best_number)
+	_best_line.visible = own
 
 
 func _on_new_game() -> void:

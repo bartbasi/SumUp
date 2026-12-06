@@ -32,7 +32,11 @@ var _backdrop: SkinBackdrop = null
 var _page: VBoxContainer = null
 var _title: Label = null
 var _count_label: Label = null
-var _all_label: Label = null
+var _bar: ProgressBar = null
+var _toast_scrim: ColorRect = null
+var _toast_holder: Control = null
+var _card_pad: Control = null
+var _toast_pad: Control = null
 var _close_button: BaseButton = null
 var _scroll: ScrollContainer = null
 var _view: SkinMapView = null
@@ -122,10 +126,15 @@ func refresh() -> void:
 		states.append(int(_progress.state_of(stop, count, _config)))
 	_view.set_states(states)
 	var beaten: int = _beaten_in_range()
-	_count_label.text = _skin.cased(&"label", Copy.PROGRESS % [beaten, count])
+	# All beaten: "All 30 beaten" takes the place of "30 of 30" (15.17).
 	var all: bool = count > 0 and beaten >= count
-	_all_label.visible = all
-	_all_label.text = _skin.cased(&"label", Copy.ALL_BEATEN % count)
+	_count_label.text = _skin.cased(&"label", progress_text())
+	if all:
+		_count_label.add_theme_color_override(&"font_color", _skin.color(&"lit"))
+	else:
+		_count_label.remove_theme_color_override(&"font_color")
+	_bar.max_value = maxf(1.0, float(count))
+	_bar.value = float(beaten)
 
 
 ## TH30. What a tap on stop does (see the header). A stop outside the map does nothing.
@@ -159,7 +168,17 @@ func message_text() -> String:
 	return _message
 
 
-## TH30. "12 of 30", or "All 30 beaten" when every stop is beaten.
+## The fraction of the progress bar that is filled, 0 to 1.
+func progress_fraction() -> float:
+	return _bar.value / _bar.max_value if _bar != null and _bar.max_value > 0.0 else 0.0
+
+
+func progress_bar() -> ProgressBar:
+	return _bar
+
+
+## TH30. What the progress slot shows: "12 of 30", or "All 30 beaten" when
+## every stop is beaten (as written, before the skin's case).
 func progress_text() -> String:
 	var count: int = _defs.size()
 	var beaten: int = _beaten_in_range()
@@ -174,8 +193,8 @@ func end_message() -> void:
 	if _toast_tween != null and _toast_tween.is_valid():
 		_toast_tween.kill()
 	_toast_tween = null
-	if _toast != null:
-		_toast.visible = false
+	if _toast_holder != null:
+		_toast_holder.visible = false
 
 
 ## The Play button of the open card, or null. For tests.
@@ -288,12 +307,17 @@ func _build() -> void:
 		var rule_box: MarginContainer = _margins(margin, margin)
 		rule_box.add_child(UiParts.divider())
 		_page.add_child(rule_box)
-	var note_box: MarginContainer = _margins(margin, margin)
-	_page.add_child(note_box)
-	_all_label = UiParts.label(skin, &"MutedLabel", "", HORIZONTAL_ALIGNMENT_CENTER)
-	_all_label.name = "AllBeaten"
-	_all_label.visible = false
-	note_box.add_child(_all_label)
+	var bar_box: MarginContainer = _margins(margin, margin)
+	bar_box.add_theme_constant_override(&"margin_top", roundi(skin.num(&"space_xs")))
+	bar_box.add_theme_constant_override(&"margin_bottom", roundi(skin.num(&"space_s")))
+	_page.add_child(bar_box)
+	_bar = ProgressBar.new()
+	_bar.name = "ProgressBar"
+	_bar.theme_type_variation = &"MapProgress"
+	_bar.show_percentage = false
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar.custom_minimum_size = Vector2(0.0, skin.num(&"space_xs"))
+	bar_box.add_child(_bar)
 
 	_scroll = ScrollContainer.new()
 	_scroll.name = "Scroll"
@@ -313,7 +337,11 @@ func _build() -> void:
 	_view.stop_pressed.connect(tap_stop)
 	_scroll.add_child(_view)
 
-	_catcher = Control.new()
+	# The card and the locked message sit on the shared dialog sheet over the
+	# skin's scrim, so the path never shows through (15.17).
+	var scrim: ColorRect = ColorRect.new()
+	scrim.color = skin.color(&"scrim")
+	_catcher = scrim
 	_catcher.name = "Catcher"
 	_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
 	_catcher.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -322,19 +350,34 @@ func _build() -> void:
 	add_child(_catcher)
 	_card = PanelContainer.new()
 	_card.name = "Card"
-	_card.theme_type_variation = &"StopCard"
+	_card.theme_type_variation = &"CardPanel"
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	_card.visible = false
 	add_child(_card)
+	_toast_holder = Control.new()
+	_toast_holder.name = "ToastHolder"
+	_toast_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_toast_holder.visible = false
+	add_child(_toast_holder)
+	_toast_scrim = ColorRect.new()
+	_toast_scrim.name = "ToastScrim"
+	_toast_scrim.color = skin.color(&"scrim")
+	_toast_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_toast_holder.add_child(_toast_scrim)
 	_toast = PanelContainer.new()
 	_toast.name = "Toast"
-	_toast.theme_type_variation = &"StopCard"
+	_toast.theme_type_variation = &"CardPanel"
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast.visible = false
-	add_child(_toast)
+	_toast_holder.add_child(_toast)
+	var toast_column: VBoxContainer = UiParts.vbox(0.0)
+	_toast.add_child(toast_column)
 	_toast_label = UiParts.paragraph(skin, &"BodyLabel", "", HORIZONTAL_ALIGNMENT_CENTER)
 	_toast_label.text = UiCopy.locked_message(skin)
-	_toast.add_child(_toast_label)
+	toast_column.add_child(_toast_label)
+	_toast_pad = _pad()
+	toast_column.add_child(_toast_pad)
 	_layout()
 
 
@@ -346,8 +389,12 @@ func _open_card(stop: int) -> void:
 	var skin: SkinData = _skin
 	UiParts.clear(_card)
 	_card_stop = stop
+	var sheet: VBoxContainer = UiParts.vbox(0.0)
+	_card.add_child(sheet)
 	var column: VBoxContainer = UiParts.vbox(skin.num(&"space_s"))
-	_card.add_child(column)
+	sheet.add_child(column)
+	_card_pad = _pad()
+	sheet.add_child(_card_pad)
 	var top: HBoxContainer = UiParts.hbox(skin.num(&"space_s"))
 	column.add_child(top)
 	var title: Label = UiParts.label(skin, &"TitleLabel", "", HORIZONTAL_ALIGNMENT_LEFT)
@@ -382,18 +429,18 @@ func _open_card(stop: int) -> void:
 
 func _show_message() -> void:
 	_message = _toast_label.text
-	_toast.visible = true
+	_toast_holder.visible = true
 	_layout()
 	if not is_inside_tree():
 		return
 	var spec: Dictionary = _skin.motion_spec(&"toast")
-	_toast.modulate.a = 0.0
+	_toast_holder.modulate.a = 0.0
 	if _toast_tween != null and _toast_tween.is_valid():
 		_toast_tween.kill()
 	_toast_tween = Motion.tween_for(self, _skin, &"toast")
-	_toast_tween.tween_property(_toast, "modulate:a", 1.0, float(spec.get("duration", 0.0)))
+	_toast_tween.tween_property(_toast_holder, "modulate:a", 1.0, float(spec.get("duration", 0.0)))
 	_toast_tween.tween_interval(float(spec.get("hold", 0.0)))
-	_toast_tween.tween_property(_toast, "modulate:a", 0.0, float(spec.get("out", 0.0)))
+	_toast_tween.tween_property(_toast_holder, "modulate:a", 0.0, float(spec.get("out", 0.0)))
 	_toast_tween.tween_callback(end_message)
 
 
@@ -440,19 +487,35 @@ func layout_in(screen: Rect2, safe: Rect2, column: Rect2) -> void:
 	_view.custom_minimum_size = Vector2(0.0, _view.preferred_height(column.size.x))
 	var margin: float = _skin.num(&"board_margin")
 	var inner: Rect2 = Rect2(column.position - screen.position, column.size)
-	var bottom: float = maxf(0.0, screen.end.y - safe.end.y) + margin
+	var floats: bool = UiParts.card_floats(_skin)
+	var below: float = maxf(0.0, screen.end.y - safe.end.y)
 	for sheet: Control in [_card, _toast]:
 		if sheet == null:
 			continue
+		var side: float = margin if floats else 0.0
 		sheet.anchor_left = 0.0
 		sheet.anchor_right = 1.0
 		sheet.anchor_top = 1.0
 		sheet.anchor_bottom = 1.0
 		sheet.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		sheet.offset_left = inner.position.x + margin
-		sheet.offset_right = -(maxf(0.0, screen.size.x - inner.end.x) + margin)
-		sheet.offset_bottom = -bottom
-		sheet.offset_top = -bottom
+		sheet.offset_left = inner.position.x + side
+		sheet.offset_right = -(maxf(0.0, screen.size.x - inner.end.x) + side)
+		# A floating card (Gumdrop) sits margin above the safe area's bottom; a
+		# sheet (Slate, Nova) reaches the screen's bottom edge and pads its
+		# content by the bottom inset.
+		sheet.offset_bottom = -(below + margin) if floats else 0.0
+		sheet.offset_top = sheet.offset_bottom
+	for pad: Control in [_card_pad, _toast_pad]:
+		if pad != null:
+			pad.custom_minimum_size = Vector2(0.0, 0.0 if floats else below)
+
+
+## The empty strip at the bottom of a sheet, as tall as the bottom inset.
+func _pad() -> Control:
+	var pad: Control = Control.new()
+	pad.name = "InsetPad"
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pad
 
 
 func _margins(left: float, right: float) -> MarginContainer:

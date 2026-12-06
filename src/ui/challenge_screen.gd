@@ -20,6 +20,7 @@ signal pause_requested()
 
 const BOARD_SCENE: PackedScene = preload("res://scenes/board/board.tscn")
 const Copy: GDScript = preload("res://src/ui/screen_copy.gd")
+const UiParts: GDScript = preload("res://src/ui/ui_parts.gd")
 
 var _session: ChallengeSession = null
 var _settings: Settings = null
@@ -132,6 +133,14 @@ func _build_skinned(skin: SkinData) -> void:
 		_preview = SkinCatalog.make_tile_view(skin)
 		_preview.name = "Preview"
 		_preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if UiParts.ruled(skin):
+			# Slate's slot meets the rule and the screen edge: keep the tile
+			# space_xs clear of both (15.17).
+			var gap: float = skin.num(&"space_xs")
+			_preview.offset_left = gap
+			_preview.offset_right = -gap
+			_preview.offset_top = gap
+			_preview.offset_bottom = -gap
 		_preview.visible = false
 		slot.add_child(_preview)
 	_next = UiKit.make_next_tiles(skin)

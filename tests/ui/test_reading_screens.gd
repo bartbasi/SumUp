@@ -126,8 +126,8 @@ func test_at_116_th21_content_is_gdd_21_2_word_for_word() -> void:
 		assert_true(text_words <= 40, "%s text is at most 40 words (%d)" % [tag, text_words])
 		total += text_words
 		var icon: StringName = section["icon"]
-		var expected_icon: StringName = [&"hammer", &"swap", &"shuffle", &"double", &"undo"][index - 8] if index >= 8 and index <= 12 else &""
-		assert_eq(icon, expected_icon, "%s booster icon" % tag)
+		var expected_icon: StringName = [&"hammer", &"swap", &"shuffle", &"double", &"undo"][index - 8] if index >= 8 and index <= 12 else (&"trophy" if index == 19 else (&"map" if index == 21 else &""))
+		assert_eq(icon, expected_icon, "%s icon" % tag)
 	assert_eq(total, 708, "708 words in all, as the GDD counts")
 	if content.size() == 23:
 		assert_eq(content[16]["title"], "Big numbers", "IN17 is Big numbers")
@@ -255,7 +255,7 @@ func test_spl_02_info_builds_across_frames() -> void:
 
 		assert_true(frames > 2, "%s: over several frames (%d)" % [skin_id, frames])
 		assert_eq(panel.example_rows().size(), 5, "%s: the same rows as a whole build" % skin_id)
-		assert_eq(panel.section_icons().size(), 5, "%s: and icons" % skin_id)
+		assert_eq(panel.section_icons().size(), 7, "%s: and icons" % skin_id)
 		_assert_takes_no_input(panel.sections(), skin_id)
 
 
@@ -264,8 +264,8 @@ func test_booster_sections_lead_with_their_icon() -> void:
 		var skin: SkinData = SkinCatalog.get_skin(skin_id)
 		var panel: InfoPanel = _info(skin_id)
 		var icons: Array[SkinIcon] = panel.section_icons()
-		assert_eq(icons.size(), 5, "%s: five booster icons" % skin_id)
-		var names: Array[StringName] = [&"hammer", &"swap", &"shuffle", &"double", &"undo"]
+		assert_eq(icons.size(), 7, "%s: five booster icons, then Challenges and The map (15.17)" % skin_id)
+		var names: Array[StringName] = [&"hammer", &"swap", &"shuffle", &"double", &"undo", &"trophy", &"map"]
 		for index: int in icons.size():
 			var icon: SkinIcon = icons[index]
 			assert_eq(icon.custom_minimum_size, Vector2(skin.num(&"icon_hud"), skin.num(&"icon_hud")), "%s: an icon_hud box" % skin_id)
@@ -273,7 +273,7 @@ func test_booster_sections_lead_with_their_icon() -> void:
 			var columns: HBoxContainer = icon.get_parent().get_parent() as HBoxContainer
 			assert_eq(columns.get_theme_constant(&"separation"), roundi(skin.num(&"space_s")), "%s: space_s to the text" % skin_id)
 			var heading: Label = columns.find_children("*", "Label", true, false)[0] as Label
-			assert_eq(heading.text, skin.cased(&"heading", String(names[index]).capitalize()), "%s: %s's icon by its section" % [skin_id, names[index]])
+			assert_eq(heading.text, skin.cased(&"heading", ["Hammer", "Swap", "Shuffle", "Double", "Undo", "Challenges", "The map"][index]), "%s: %s's icon by its section" % [skin_id, names[index]])
 			assert_eq(icon.get(&"_icon"), names[index], "%s: %s's own icon" % [skin_id, names[index]])
 		# IN12 holds both its icon and its change row, in the right column.
 		var double_row: HBoxContainer = panel.example_rows()[3]

@@ -45,6 +45,7 @@ const HIGH_SCORES: String = "High scores"
 const RESTART: String = "Restart"
 const MAP: String = "Map"
 const NOW_PLAYING: String = "Now playing"
+const SHORT_LIST: String = "Beat it. The next run goes here."
 const NO_SCORES: String = "No scores yet. Finish a run to start the list."
 const DASH: String = "-"
 const BEATEN: String = "Beaten"
@@ -129,7 +130,7 @@ static func buy(booster_id: StringName, cost: int, free: bool = false) -> String
 ## String, "text": String, "example": PackedInt64Array (the joined tiles in
 ## drag order, or the one tile a booster changes; empty for none), "result":
 ## int (the result tile, 0 for none), "row": &"chain", &"change" or &"" for
-## none, "icon": the booster icon name for IN9 to IN13, &"" for none}.
+## none, "icon": the icon name for IN9 to IN13 (boosters), IN20 (trophy) and IN22 (map), &"" for none}.
 ## Tiles are exponents (docs/ARCHITECTURE.md section 17): the GDD's 2, 2, 4
 ## and 8 are 1, 1, 2 and 3 here.
 static func info_sections() -> Array[Dictionary]:
@@ -153,9 +154,9 @@ static func info_sections() -> Array[Dictionary]:
 		_section("Big numbers", "Big tiles are shortened: 2048 shows as 2K, then come M, B, T and Q. After Q, labels go on with letters: aa, ab and so on. More letters means a bigger number."),
 		_section("Chain bonus", "Chains of 4 or more tiles earn bonus points on top of their sum, in steps at 4, 8, 12, 16 tiles and so on. A chain with 3 or more different numbers earns more.", [2, 2, 2, 2], 4),
 		_section("Long chains", "A chain of 8 or more tiles earns a star, and a chain of 16 or more also earns a free booster. Undo takes back the star and free booster that chain earned, so they cannot be earned twice."),
-		_section("Challenges", "Challenges are short puzzles. Reach the target score within the moves you are given, with no boosters. Try as often as you like."),
+		_section("Challenges", "Challenges are short puzzles. Reach the target score within the moves you are given, with no boosters. Try as often as you like.", [], 0, &"trophy"),
 		_section("Next tiles", "In a challenge, the tiles about to drop in are shown above each column, nearest first. Nothing is random, so you can plan around them. The nearest one lands lowest."),
-		_section("The map", "The map shows the 30 challenges as stops on a path. Beaten stops light up and the next one is marked. If you are stuck, three more stops stay open."),
+		_section("The map", "The map shows the 30 challenges as stops on a path. Beaten stops light up and the next one is marked. If you are stuck, three more stops stay open.", [], 0, &"map"),
 		_section("High scores", "High scores lists your 10 best runs on this phone, with the score, the highest tile and the date. A run is listed when it ends or when you start a new game. Challenges are not listed."),
 	]
 

@@ -307,6 +307,13 @@ static func panel_floats(context: Control) -> bool:
 	return style != null and style.corner_radius_bottom_left > 0
 
 
+## True when a skin's dialog panel is a floating card (Gumdrop), false for a
+## sheet that reaches the screen's bottom edge (Slate, Nova). The same answer as
+## panel_floats, from the skin alone, for code that lays out before the theme.
+static func card_floats(skin: SkinData) -> bool:
+	return not ruled(skin) and not floats_free(skin)
+
+
 ## The fill of the skin's dialog panel. context must be in the tree.
 static func panel_fill(context: Control, skin: SkinData) -> Color:
 	var style: StyleBoxFlat = context.get_theme_stylebox(&"panel", &"CardPanel") as StyleBoxFlat
