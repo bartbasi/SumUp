@@ -178,6 +178,25 @@ static func rig_big(board_cells: PackedInt64Array, score: BigNum, durations: Dic
 	return made
 
 
+## A rig over a ChallengeSession that has started def (docs/ARCHITECTURE.md
+## 18.2): the board is wired first, so it saw run_started and showed the
+## start board. Nothing is cleared, so a test can read the first spawn.
+static func challenge_rig(def: ChallengeDef, durations: Dictionary[StringName, float] = {}) -> Rig:
+	var made: Rig = Rig.new()
+	made.skin = SkinCatalog.get_skin(SkinCatalog.DEFAULT_ID)
+	made.session = ChallengeSession.new(GameConfig.new(), RunRandom.new(), null)
+	made.audio = AudioService.new()
+	made.board = StubBoardController.new()
+	made.board.durations = durations
+	made.board.size = Vector2(540.0, 860.0)
+	made.board.setup(made.session, made.skin, made.audio)
+	made.board.chain_changed.connect(made._on_chain_changed)
+	made.board.animation_finished.connect(made._on_finished)
+	made.board.move_started.connect(made._on_started)
+	(made.session as ChallengeSession).start_challenge(def)
+	return made
+
+
 ## Synthetic input events.
 class Events extends RefCounted:
 	static func touch(index: int, at: Vector2, pressed: bool) -> InputEventScreenTouch:

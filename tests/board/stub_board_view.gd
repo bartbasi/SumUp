@@ -44,6 +44,11 @@ var joinable_calls: int = 0
 var targeting: Array[StringName] = []
 var pressed: Array[Vector2i] = []
 var swap_selected: Array[Vector2i] = []
+## Every set_chain_reward call as [level, mix], and the play_reward calls as
+## [reward, chain, result_cell]. cuts counts cut_reward calls.
+var chain_rewards: Array = []
+var rewards: Array = []
+var cuts: int = 0
 
 
 func setup(skin: SkinData, columns: int, rows: int) -> void:
@@ -83,6 +88,19 @@ func set_pressed_cell(cell: Vector2i) -> void:
 
 func set_swap_selected(cell: Vector2i) -> void:
 	swap_selected.append(cell)
+
+
+func set_chain_reward(level: int, mix: int) -> void:
+	chain_rewards.append([level, mix])
+
+
+func play_reward(reward: ChainReward, reward_chain: Array[Vector2i], result_cell: Vector2i) -> float:
+	rewards.append([reward, reward_chain.duplicate(), result_cell])
+	return _effect(&"play_reward")
+
+
+func cut_reward() -> void:
+	cuts += 1
 
 
 func cell_rect(cell: Vector2i) -> Rect2:
@@ -153,6 +171,9 @@ func clear_log() -> void:
 	targeting.clear()
 	pressed.clear()
 	swap_selected.clear()
+	chain_rewards.clear()
+	rewards.clear()
+	cuts = 0
 
 
 func _effect(method_name: StringName) -> float:

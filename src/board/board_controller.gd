@@ -32,6 +32,10 @@ class_name BoardController extends Control
 ##   Double  value change, then, if small tiles cleared, the clear, then
 ##           fall and spawn together
 ##   Swap    swap. Shuffle and Undo: rearrange. New run: spawn. Resume: none
+## A chain whose reward has level 1 or more also starts play_reward together
+## with the merge. Its length is never waited on, so a reward never holds the
+## move or input (D-49). run_started first calls cut_reward(), so a reward from
+## the board before never plays over an unrelated one.
 ## Then it calls set_board(cells_after), session.move_shown() and emits
 ## animation_finished. No input is taken meanwhile (D-35). A move whose
 ## effects all take 0 seconds finishes inside the same call.
@@ -68,6 +72,10 @@ class_name BoardController extends Control
 ## Every tile added or removed, and every commit and cancel (empty chain, 0).
 ## preview_value is the merge result's exponent (section 17), 0 for none.
 signal chain_changed(chain: Array[Vector2i], preview_value: int)
+## The reward the chain being dragged has earned so far (D-49), after every
+## change of the chain. null when there is none (fewer than 2 tiles), and on
+## commit and cancel. It comes with chain_changed, right after it.
+signal chain_reward_changed(reward: ChainReward)
 ## After the last effect of a move.
 signal animation_finished()
 ## The show gate opened and the move's effects begin, in this frame. Once per
@@ -129,6 +137,9 @@ var _began: bool = false
 ## The board the view was last told to show at rest. A view rebuilt while a
 ## move waits at the gate shows this: the board as it was at the lift.
 var _shown: PackedInt64Array = PackedInt64Array()
+## The columns and rows the view was built for.
+var _view_columns: int = 0
+var _view_rows: int = 0
 
 
 func _init() -> void:
@@ -362,7 +373,10 @@ func _visit(cell: Vector2i, local: Vector2) -> void:
 	_view.set_chain(_chain, local)
 	_view.set_preview(preview)
 	_view.set_joinable(_session.joinable_cells(_chain))
+	var reward: ChainReward = _session.chain_reward(_chain)
+	_show_chain_reward(reward)
 	chain_changed.emit(_chain, preview)
+	chain_reward_changed.emit(reward)
 
 
 ## The finger lifted (commit true) or the drag was dropped. Clears the chain
@@ -375,13 +389,23 @@ func _end_chain(commit: bool) -> void:
 		_view.set_chain(_chain, NO_DRAG)
 		_view.set_preview(0)
 		_view.set_joinable(_no_cells)
+		_show_chain_reward(null)
 	chain_changed.emit(_chain, 0)
+	chain_reward_changed.emit(null)
 	if commit and chain.size() >= maxi(2, _session.config.min_chain_length):
 		var result: MoveResult = _session.commit_chain(chain)
 		if result.accepted and _audio != null:
 			_audio.play_click()
 	else:
 		_session.end_drag()
+
+
+## The view shows the level and mix of a chain's reward (0, 0 for none).
+func _show_chain_reward(reward: ChainReward) -> void:
+	if reward == null:
+		_view.set_chain_reward(0, 0)
+	else:
+		_view.set_chain_reward(reward.level, reward.mix)
 
 
 # Targeting.
@@ -429,6 +453,11 @@ func _reset_gesture() -> void:
 # Moves.
 
 func _on_run_started(result: MoveResult) -> void:
+	if _view != null:
+		_view.cut_reward()
+		if _session != null and (_session.config.columns != _view_columns or _session.config.rows != _view_rows):
+			# A challenge has its own size: the view is built for the new one.
+			_rebuild_view()
 	_show_move(result)
 
 
@@ -515,6 +544,9 @@ func _run_stage(move: MoveResult, stage: int) -> float:
 					var merge: float = _length(_view.play_merge(move.chain, move.result_cell, move.result_value))
 					var travel: float = minf(_length(_skin.duration(&"merge_travel")), merge)
 					_merge_tail = merge - travel
+					# Starts with the merge. Its length is never waited on.
+					if move.reward != null and move.reward.level >= 1:
+						_view.play_reward(move.reward, move.chain, move.result_cell)
 					return travel
 				1:
 					var wait: float = maxf(_merge_tail, _play_clear(move.cleared_small))
@@ -629,7 +661,9 @@ func _rebuild_view() -> void:
 	if _view == null:
 		return
 	_view.name = &"SkinBoardView"
-	_view.setup(_skin, _session.config.columns, _session.config.rows)
+	_view_columns = _session.config.columns
+	_view_rows = _session.config.rows
+	_view.setup(_skin, _view_columns, _view_rows)
 	add_child(_view)
 	_fit_view()
 	var board_cells: PackedInt64Array = lift_board if _held else _session.state.cells
@@ -642,6 +676,7 @@ func _rebuild_view() -> void:
 		_view.set_chain(_chain, _last_point)
 		_view.set_preview(_session.preview_value(_chain))
 		_view.set_joinable(_session.joinable_cells(_chain))
+		_show_chain_reward(_session.chain_reward(_chain))
 	elif _gesture == Gesture.PRESS:
 		_show_press(press_shown)
 

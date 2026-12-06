@@ -134,7 +134,7 @@ func test_at_20_the_path_may_cross_itself() -> void:
 	rig.play([Vector2i(1, 1), Vector2i(2, 2), Vector2i(2, 1), Vector2i(1, 2)])
 	assert_eq(_lengths().slice(0, 4), [1, 2, 3, 4] as Array[int], "all four join")
 	assert_eq(_previews()[3], 16, "preview 16")
-	assert_eq(rig.score(), 16, "score 16")
+	assert_eq(rig.score(), 18, "score 18 (sum 16 and chain bonus 2)")
 	assert_eq(rig.value_at(Vector2i(1, 2)), 16, "the 16 stays on (1,2)")
 
 
@@ -191,7 +191,7 @@ func test_at_17_lifting_commits_through_the_board() -> void:
 	rig = BF.rig(F.board_p(), 1000)
 	var path: Array[Vector2i] = _chain([Vector2i(1, 6), Vector2i(2, 6), Vector2i(3, 6), Vector2i(2, 5)])
 	rig.play(path)
-	assert_eq(rig.score(), 1016, "score 1,016")
+	assert_eq(rig.score(), 1018, "score 1,018 (sum 16 and chain bonus 2)")
 	assert_eq(rig.value_at(Vector2i(2, 6)), 16, "the 16 fell to (2,6)")
 	assert_eq(rig.view().merges, [[path, Vector2i(2, 5), F.e(16)]], "the merge played on the chain in drag order")
 	assert_eq(rig.last_chain(), _chain([]), "commit clears the chain")
