@@ -129,6 +129,49 @@ func test_at_79_undo_affordability_uses_the_score_without_the_chains_points() ->
 	assert_eq(rng.get_state(), rng_before, "the generator was not used")
 
 
+## AT-175: Undo takes off the chain's full points (sum plus chain bonus), D-28.
+func _at_175_run(start_score: int) -> Dictionary:
+	var board: PackedInt64Array = F.changed(F.board_d(), {Vector2i(1, 7): 8, Vector2i(2, 7): 16, Vector2i(3, 7): 32})
+	var state: RunState = F.state(board, start_score)
+	var records: Records = Records.new()
+	var rng: RunRandom = F.seeded(175)
+	_commit(state, records, [Vector2i(0, 7), Vector2i(1, 7), Vector2i(2, 7), Vector2i(3, 7)], rng)
+	return {"board": board, "state": state, "records": records, "rng": rng}
+
+
+func test_at_175_undo_takes_off_the_full_points() -> void:
+	# Score 64: usable, board restored, score 0.
+	var run: Dictionary = _at_175_run(64)
+	var state: RunState = run["state"]
+	assert_eq(BF.n(state.snapshot_points), 74, "the chain is worth 74 points")
+	assert_eq(F.v(state.highest()), 64, "H = 64")
+	assert_eq(BF.price(BoosterRules.UNDO, state, config), 64, "Undo cost 64")
+	assert_eq(BF.n(state.score), 138, "s 64: score 138 after the chain")
+	assert_eq(_usability(state), USABLE, "s 64: usable (138 minus 74 is 64)")
+	var result: MoveResult = _undo(state, run["records"], run["rng"])
+	assert_true(result.accepted, "s 64: accepted")
+	assert_eq(state.cells, run["board"], "s 64: the board equals the setup board")
+	assert_eq(BF.n(state.score), 0, "s 64: score 0")
+
+	# Score 63: refused, score stays 137.
+	run = _at_175_run(63)
+	state = run["state"]
+	assert_eq(BF.n(state.score), 137, "s 63: score 137")
+	assert_eq(_usability(state), CANNOT_AFFORD, "s 63: not usable (137 minus 74 is 63)")
+	result = _undo(state, run["records"], run["rng"])
+	assert_false(result.accepted, "s 63: refused")
+	assert_eq(BF.n(state.score), 137, "s 63: the score stays 137")
+
+	# Score 138: usable, score 74.
+	run = _at_175_run(138)
+	state = run["state"]
+	assert_eq(BF.n(state.score), 212, "s 138: score 212")
+	assert_eq(_usability(state), USABLE, "s 138: usable")
+	result = _undo(state, run["records"], run["rng"])
+	assert_true(result.accepted, "s 138: accepted")
+	assert_eq(BF.n(state.score), 74, "s 138: score 74 after Undo")
+
+
 func test_at_80_undo_cost_comes_from_the_current_board_and_records_stay() -> void:
 	var board: PackedInt64Array = F.changed(F.board_d(), {Vector2i(0, 7): 1024, Vector2i(1, 7): 1024})
 	var state: RunState = F.state(board, 20000)
