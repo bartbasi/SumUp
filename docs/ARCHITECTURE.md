@@ -1161,6 +1161,14 @@ func copy() -> ChallengeProgress
 static func is_reachable(stops: PackedInt32Array, count: int, config: GameConfig) -> bool
 ```
 
+Notes on the challenge and list classes:
+
+- `ChallengeState.positions` holds each column's position modulo its queue length, so after 6 drops from a queue of 3 it reads 0 and the Next tiles read as at the start (GDD AT-194).
+- `ChallengeRules.start` returns null for a null or invalid definition; callers guard.
+- `ChallengeProgress.mark_beaten` cannot know how many stops exist; callers check the stop against `ChallengeCatalog.count()`.
+- `HighScoreRow` has its own file (src/core/high_score_row.gd) and also offers `copy()`, `equals()` and `is_seeded()`.
+- `shown_rows` leaves the live row out while the run's peak score is 0, as a run with no points never enters the list.
+
 **The solver and the generator** live in `tools/challenges/` (core-logic-dev, granted in CLAUDE.md) and are never exported. They use preload, no class names. The generator writes the 30 definitions as code in src/core/ (read by ChallengeCatalog); the solver's measures for every shipped stop go in a report under `tools/challenges/`. tests/core/ replays every recorded line and runs the quick checks on every stop in the normal suite; the slow measures (exact OPT for 5 moves, the 10,000 playouts) run from a separate command in `tools/challenges/`, named in its README, so the suite stays fast.
 
 ### 18.2 Boosters and sessions (src/boosters/, boosters-dev)

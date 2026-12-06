@@ -28,7 +28,7 @@ static func new_run(rng: RunRandom, records: Records, config: GameConfig) -> Run
 	return state
 
 
-## D-09 steps 1 to 7 and the valid move check. Refuses with &"invalid_chain" if the chain breaks any rule (TH10).
+## D-09 steps 1 to 7 and the valid move check (the points include the chain bonus, D-48). Refuses with &"invalid_chain" if the chain breaks any rule (TH10).
 ## That includes the fit test (D-37, section 17): a merge result above
 ## max_exponent, or points that would take the score to 2^max_score_bits.
 ## It is the same test joining, the highlight and the move check use, given
@@ -45,14 +45,23 @@ static func commit_chain(state: RunState, records: Records, chain: Array[Vector2
 		return result
 
 	var values: PackedInt64Array = _values_of(state, chain, config)
-	var points: BigNum = CoreRules._points_of(values)
+	var reward: ChainReward = ChainBonus.reward(values, config, true)
+	if state.chain_stars >= config.chain_stars_max:
+		# D-50 cap: no star and no free booster, whatever the length.
+		reward.star = false
+		reward.free_booster = false
+	var points: BigNum = reward.points
+	var stars_before: int = CoreRules.total_stars(state, config)
+	var free_before: int = CoreRules.free_earned_total(state, config)
 	var floor_before: int = CoreRules.window_floor(CoreRules.highest(state.cells), config)
 	var last: Vector2i = chain[chain.size() - 1]
 	var value: int = CoreRules.merge_result(values)
-	# Step 1: the Undo snapshot replaces any older one.
+	# Step 1: the Undo snapshot replaces any older one. It also keeps what the chain earns (D-50).
 	state.snapshot_cells = state.cells.duplicate()
 	state.snapshot_points = points
-	# Step 2: the score.
+	state.snapshot_star = 1 if reward.star else 0
+	state.snapshot_free = 1 if reward.free_booster else 0
+	# Step 2: the score, the points (sum plus bonus). The result below comes from the sum alone.
 	state.score = state.score.add(points)
 	# Steps 3 and 4: the result on the last cell, the other chain cells emptied.
 	var board: PackedInt64Array = state.cells.duplicate()
@@ -66,11 +75,22 @@ static func commit_chain(state: RunState, records: Records, chain: Array[Vector2
 	clear_small(state, floor_before, result, config)
 	# Steps 5 and 6: gravity, then spawns.
 	settle(state, result, rng, config)
-	# Step 7: records, this run's highest tile, stars and free boosters.
+	# Step 7: the chain's own star and free booster (D-50), then records, peak score,
+	# this run's highest tile, stars and free boosters.
+	if reward.star:
+		state.chain_stars += 1
+	if reward.free_booster:
+		state.chain_free += 1
 	update_records(state, records, result, config)
+	# The move earned every star and free booster the totals gained, chain ones included.
+	result.stars_earned = CoreRules.total_stars(state, config) - stars_before
+	result.free_earned = CoreRules.free_earned_total(state, config) - free_before
+	result.chain_stars_earned = state.snapshot_star
+	result.chain_free_earned = state.snapshot_free
 
 	result.accepted = true
 	result.points = points
+	result.reward = reward
 	result.result_cell = last
 	result.result_value = value
 	result.cells_after = state.cells.duplicate()
@@ -105,15 +125,14 @@ static func clear_small(state: RunState, floor_before: int, result: MoveResult, 
 	result.cleared_values = values
 
 
-## Gravity, then spawns into every empty cell (D-11, D-12), recorded in result. Used by chains, Hammer and Double.
-## Gravity moves tiles straight down, keeping their order, and records each
-## move column by column from the left, lowest tile first. The spawn window is
-## worked out once from the board after gravity, and empty cells fill column
-## by column from the left, top row down. Also sets result.cells_after to the
-## settled board. A full board is left as it is and uses no draws.
-static func settle(state: RunState, result: MoveResult, rng: RunRandom, config: GameConfig) -> void:
+## Gravity alone (D-09 step 5), recorded in result: tiles move straight down,
+## keeping their order, and each move is recorded column by column from the
+## left, lowest tile first. Also sets result.cells_after to the board. A
+## challenge (D-53) uses it, then fills from its queues. settle is this plus
+## the random fill.
+static func gravity(state: RunState, result: MoveResult, config: GameConfig) -> void:
 	if not _fits(state, config):
-		push_error("RunRules.settle: the board does not match the GameConfig")
+		push_error("RunRules.gravity: the board does not match the GameConfig")
 		return
 	var board: PackedInt64Array = state.cells.duplicate()
 	for column: int in config.columns:
@@ -129,6 +148,21 @@ static func settle(state: RunState, result: MoveResult, rng: RunRandom, config: 
 				result.fall_from.append(Vector2i(column, row))
 				result.fall_to.append(Vector2i(column, landing))
 			landing -= 1
+	state.cells = board
+	result.cells_after = board.duplicate()
+
+
+## Gravity, then spawns into every empty cell (D-11, D-12), recorded in result. Used by chains, Hammer and Double.
+## The spawn window is worked out once from the board after gravity, and
+## empty cells fill column by column from the left, top row down. Also sets
+## result.cells_after to the settled board. A full board is left as it is
+## and uses no draws.
+static func settle(state: RunState, result: MoveResult, rng: RunRandom, config: GameConfig) -> void:
+	if not _fits(state, config):
+		push_error("RunRules.settle: the board does not match the GameConfig")
+		return
+	gravity(state, result, config)
+	var board: PackedInt64Array = state.cells.duplicate()
 	var window: PackedInt64Array = CoreRules.spawn_window(CoreRules.highest(board), config)
 	for column: int in config.columns:
 		for row: int in config.rows:
@@ -144,20 +178,26 @@ static func settle(state: RunState, result: MoveResult, rng: RunRandom, config: 
 	result.cells_after = board.duplicate()
 
 
-## Step 7 plus D-41, D-45 and D-46: records and run_highest. Sets result.new_best_score, new_best_tile,
-## stars_earned and free_earned (the counts after the move minus before). A null config means the defaults.
+## Step 7 plus D-41, D-45, D-46, D-50 and D-51: records, run_highest and the peak score. Sets
+## result.new_best_score, new_best_tile, stars_earned and free_earned (the totals after the
+## move minus before, from the state as it enters this call). A null config means the defaults.
 ## run_highest only ever rises, so a Hammer or Undo that lowers H keeps it,
 ## and the stars and free boosters it gave stay. A loaded run already holds
-## its run_highest, so the update on load earns nothing.
+## its run_highest, so the update on load earns nothing. The peak score
+## rises to the score when the score is higher (every move, boosters
+## included, so it has one definition). commit_chain adds its chain star
+## and chain free booster to the counts afterwards.
 static func update_records(state: RunState, records: Records, result: MoveResult, config: GameConfig = null) -> void:
 	var rules: GameConfig = config if config != null else GameConfig.new()
-	var stars_before: int = CoreRules.stars(state.run_highest, rules)
-	var free_before: int = CoreRules.free_earned(state.run_highest, rules)
+	var stars_before: int = CoreRules.total_stars(state, rules)
+	var free_before: int = CoreRules.free_earned_total(state, rules)
 	var top: int = state.highest()
 	if top > state.run_highest:
 		state.run_highest = top
-	result.stars_earned = CoreRules.stars(state.run_highest, rules) - stars_before
-	result.free_earned = CoreRules.free_earned(state.run_highest, rules) - free_before
+	if state.peak_score == null or state.score.compare(state.peak_score) > 0:
+		state.peak_score = state.score
+	result.stars_earned = CoreRules.total_stars(state, rules) - stars_before
+	result.free_earned = CoreRules.free_earned_total(state, rules) - free_before
 	var old_score: BigNum = records.best_score
 	var old_tile: int = records.best_tile
 	records.update_from(state)

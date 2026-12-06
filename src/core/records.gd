@@ -6,12 +6,17 @@ var best_score: BigNum = BigNum.zero()
 var best_tile: int = 0
 
 
-## Step 7 of D-09: Best Score becomes the larger of itself and the score, and
-## Best Tile the larger of itself and H. Returns true when either record rose.
+## Step 7 of D-09: Best Score becomes the larger of itself, the score and the
+## run's peak score (GDD 15.1; for a run saved before version 2 the last two
+## are equal), and Best Tile the larger of itself and H. Returns true when
+## either record rose.
 func update_from(state: RunState) -> bool:
 	var rose: bool = false
-	if state.score.compare(best_score) > 0:
-		best_score = state.score
+	var best_of_run: BigNum = state.score
+	if state.peak_score != null and state.peak_score.compare(best_of_run) > 0:
+		best_of_run = state.peak_score
+	if best_of_run.compare(best_score) > 0:
+		best_score = best_of_run
 		rose = true
 	var top: int = state.highest()
 	if top > best_tile:

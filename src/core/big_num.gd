@@ -34,6 +34,9 @@ const _SHIFT_STEP: int = 30
 ## Squaring splits numbers of at least this many limbs in two (Karatsuba),
 ## which is much faster than schoolbook squaring for the largest powers.
 const _KARATSUBA_MIN: int = 96
+## div_int refuses divisors above this: the digit by digit division needs
+## remainder * 10 + 9 below 2^63.
+const _DIV_MAX: int = 1 << 58
 
 static var _pow2_cache: Dictionary[int, BigNum] = {}
 ## ASCII digits from start to end and nothing else (\z, unlike $, allows no final newline).
@@ -224,6 +227,48 @@ func to_int() -> int:
 	for position: int in range(_limbs.size() - 1, -1, -1):
 		value = value * _BASE + _limbs[position]
 	return value
+
+
+## This number times factor, exact. factor must be 0 or more. Factors up to
+## 2^30 take one linear pass; larger ones go through a full multiplication.
+## The chain bonus uses it with a share of 50 or less (docs/ARCHITECTURE.md
+## section 18.1). A negative factor is a programming error: it is reported
+## and zero() is returned.
+func times_int(factor: int) -> BigNum:
+	if factor < 0:
+		push_error("BigNum.times_int: negative factor %d" % factor)
+		return zero()
+	if factor == 0 or _limbs.is_empty():
+		return zero()
+	if factor <= (1 << _SHIFT_STEP):
+		return _times_small(factor)
+	return _times(from_int(factor))
+
+
+## This number divided by divisor, rounded down, exact. divisor must be 1 or
+## more and at most 2^58. Divisors up to 2^30 take one linear pass. Larger
+## ones divide digit by digit, which keeps every partial remainder times 10
+## plus a digit below 2^62. Anything else is a programming error: it is
+## reported and zero() is returned. The chain bonus divides by 100.
+func div_int(divisor: int) -> BigNum:
+	if divisor < 1 or divisor > _DIV_MAX:
+		push_error("BigNum.div_int: divisor %d out of range" % divisor)
+		return zero()
+	if divisor == 1:
+		return self
+	if divisor <= (1 << _SHIFT_STEP):
+		return _divided_small(divisor)
+	var digits: String = to_decimal()
+	var quotient: String = ""
+	var remainder: int = 0
+	for position: int in digits.length():
+		remainder = remainder * 10 + (digits.unicode_at(position) - 48)
+		@warning_ignore("integer_division")
+		var digit: int = remainder / divisor
+		remainder -= digit * divisor
+		quotient += str(digit)
+	var trimmed: String = quotient.lstrip("0")
+	return parse(trimmed if trimmed != "" else "0", maxi(1, trimmed.length()))
 
 
 static func _make(limbs: PackedInt64Array) -> BigNum:

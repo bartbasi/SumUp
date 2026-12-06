@@ -173,8 +173,12 @@ func test_chains_up_to_2_100() -> void:
 	assert_eq(CoreRules.merge_result(exponents), 101, "2^95 x 2 + 2^96 + ... + 2^100 is exactly 2^101")
 	var result: MoveResult = RunRules.commit_chain(state, Records.new(), chain, F.seeded(100), config)
 	assert_true(result.accepted, "accepted")
-	assert_true(result.points.equals(BigNum.pow2(101)), "points 2^101")
-	assert_true(state.score.equals(BigNum.pow2(101).add(BigNum.pow2(90))), "score 2^101 + 2^90")
+	# Sum 2^101, 7 tiles (step 1, 10 percent) and 6 different values (12 percent): 22 percent.
+	var bonus: BigNum = BigNum.pow2(101).times_int(22).add(BigNum.from_int(50)).div_int(100)
+	assert_true(result.reward.sum.equals(BigNum.pow2(101)), "sum 2^101")
+	assert_eq(result.reward.length_share + result.reward.variety_share, 22, "22 percent")
+	assert_true(result.points.equals(BigNum.pow2(101).add(bonus)), "points: 2^101 plus the bonus")
+	assert_true(state.score.equals(BigNum.pow2(101).add(bonus).add(BigNum.pow2(90))), "score: the points plus 2^90")
 	assert_eq(result.result_value, 101, "result 2^101")
 	assert_eq(NumberFormat.tile_label(101), "2ae", "labelled 2ae")
 	assert_eq(state.run_highest, 101, "run highest 2^101")
@@ -190,7 +194,9 @@ func test_mixed_chain_past_2_62_rounds_down() -> void:
 	var state: RunState = RunState.create(board, BigNum.zero())
 	var result: MoveResult = RunRules.commit_chain(state, Records.new(), path, F.seeded(5), config)
 	assert_true(result.accepted, "accepted")
-	assert_eq(result.points.to_decimal(), "41505174165846491136", "3 x 2^62 + 2^63 + 2^64 = 9 x 2^62")
+	# Sum 9 x 2^62 = 41505174165846491136, 5 tiles (10), 3 values (5): 15 percent.
+	assert_eq(result.reward.sum.to_decimal(), "41505174165846491136", "3 x 2^62 + 2^63 + 2^64 = 9 x 2^62")
+	assert_eq(result.points.to_decimal(), "47730950290723464806", "plus the 15 percent bonus, 6225776124876973670")
 	assert_eq(result.result_value, 65, "rounds down to 2^65")
 
 
@@ -518,9 +524,10 @@ func _oracle_joinable(state: RunState, chain: Array[Vector2i]) -> Array[Vector2i
 	var joinable: Array[Vector2i] = []
 	var last: Vector2i = chain[chain.size() - 1]
 	var last_value: int = 1 << state.value_at(last)
-	var total: int = 0
+	var exponents: PackedInt64Array = PackedInt64Array()
 	for cell: Vector2i in chain:
-		total += 1 << state.value_at(cell)
+		exponents.append(state.value_at(cell))
+	var total: int = F.plain_sum(exponents)
 	var score: int = state.score.to_int()
 	for row: int in range(last.y - 1, last.y + 2):
 		for column: int in range(last.x - 1, last.x + 2):
@@ -534,7 +541,9 @@ func _oracle_joinable(state: RunState, chain: Array[Vector2i]) -> Array[Vector2i
 			var result: int = 1
 			while result * 2 <= sum:
 				result *= 2
-			if result <= (1 << config.max_exponent) and score + sum < (1 << config.max_score_bits):
+			var longer: PackedInt64Array = exponents.duplicate()
+			longer.append(state.value_at(cell))
+			if result <= (1 << config.max_exponent) and score + F.plain_points(longer) < (1 << config.max_score_bits):
 				joinable.append(cell)
 	return joinable
 

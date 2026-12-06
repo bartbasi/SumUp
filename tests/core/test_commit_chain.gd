@@ -77,8 +77,10 @@ func test_at_17_lifting_commits() -> void:
 	var result: MoveResult = _commit(state, Records.new(), [Vector2i(1, 6), Vector2i(2, 6), Vector2i(3, 6), Vector2i(2, 5)], F.seeded(17))
 	assert_true(result.accepted, "accepted")
 	assert_eq(result.kind, MoveResult.Kind.CHAIN, "kind")
-	assert_eq(state.score.to_int(), 16, "score 16")
-	assert_eq(result.points.to_int(), 16, "points 16")
+	# Sum 16 and a 4 tile chain: bonus 2 (GDD 11.6), so 18 points (AT-17, updated for D-48).
+	assert_eq(state.score.to_int(), 18, "score 18")
+	assert_eq(result.points.to_int(), 18, "points 18")
+	assert_eq(result.reward.bonus.to_int(), 2, "bonus 2")
 	assert_eq(result.result_cell, Vector2i(2, 5), "the result lands on (2,5)")
 	assert_eq(F.v(result.result_value), 16, "result 16")
 	assert_eq(F.column_of(state.cells, 2).slice(1), PackedInt64Array([2, 8, 2, 8, 2, 16, 32]), "column 2 rows 1 to 7: the 16 fell to (2,6)")
@@ -90,7 +92,7 @@ func test_at_17_lifting_commits() -> void:
 	assert_eq(F.column_of(state.cells, 4), F.column_of(F.board_p(), 4), "column 4 unchanged")
 	assert_true(state.has_snapshot(), "an Undo snapshot exists")
 	assert_eq(state.snapshot_cells, F.board_p(), "the snapshot is Board P")
-	assert_eq(state.snapshot_points.to_int(), 16, "with 16 points")
+	assert_eq(state.snapshot_points.to_int(), 18, "with 18 points")
 	assert_eq(result.emptied, [Vector2i(1, 6), Vector2i(2, 6), Vector2i(3, 6)] as Array[Vector2i], "emptied in drag order")
 	assert_true(result.cleared_small.is_empty(), "nothing cleared")
 	assert_eq(result.fall_from.size(), 18, "six tiles fall in each of three columns")
@@ -112,7 +114,7 @@ func test_at_20_the_path_may_cross_itself() -> void:
 	var state: RunState = F.state(board, 0)
 	var result: MoveResult = RunRules.commit_chain(state, Records.new(), chain, F.seeded(20), config)
 	assert_true(result.accepted, "accepted")
-	assert_eq(state.score.to_int(), 16, "score 16")
+	assert_eq(state.score.to_int(), 18, "score 18: sum 16 and bonus 2")
 	assert_eq(F.v(state.value_at(Vector2i(1, 2))), 16, "the 16 stays on (1,2)")
 	_assert_replays(result, "AT-20")
 
@@ -128,7 +130,9 @@ func test_at_25_a_chain_can_use_the_whole_board() -> void:
 	var state: RunState = F.state(board, 0)
 	var result: MoveResult = RunRules.commit_chain(state, Records.new(), chain, F.seeded(25), config)
 	assert_true(result.accepted, "accepted")
-	assert_eq(state.score.to_int(), 80, "score 80")
+	assert_eq(state.score.to_int(), 108, "score 108: sum 80 and bonus 28 (CB10)")
+	assert_eq(result.chain_stars_earned, 1, "1 chain star earned")
+	assert_eq(result.chain_free_earned, 1, "1 chain free booster earned")
 	assert_eq(F.v(state.value_at(Vector2i(0, 7))), 64, "(0,7) = 64")
 	assert_eq(result.spawn_cells.size(), 39, "39 new tiles")
 	assert_true(F.all_in(result.spawn_values, START_WINDOW), "from 2, 4, 8, 16")
@@ -141,13 +145,13 @@ func test_at_26_rounding_examples() -> void:
 		["M1", [2, 2], 4, 4],
 		["M2", [2, 2, 2], 4, 6],
 		["M3", [4, 4, 8], 16, 16],
-		["M4", [2, 2, 2, 2, 2], 8, 10],
-		["M5", [2, 2, 4, 8, 16, 32], 64, 64],
-		["M6", [8, 8, 8, 16, 16, 32], 64, 88],
-		["M7", [2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 8], 32, 32],
-		["M8", [2, 2, 4, 4, 4, 8, 8, 16], 32, 48],
-		["M9", [512, 512, 1024, 1024], 2048, 3072],
-		["M10", [64, 64, 64, 64], 256, 256],
+		["M4", [2, 2, 2, 2, 2], 8, 11],
+		["M5", [2, 2, 4, 8, 16, 32], 64, 77],
+		["M6", [8, 8, 8, 16, 16, 32], 64, 101],
+		["M7", [2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 8], 32, 39],
+		["M8", [2, 2, 4, 4, 4, 8, 8, 16], 32, 60],
+		["M9", [512, 512, 1024, 1024], 2048, 3379],
+		["M10", [64, 64, 64, 64], 256, 282],
 	]
 	for example: Array in examples:
 		var label: String = example[0]
@@ -160,6 +164,8 @@ func test_at_26_rounding_examples() -> void:
 		assert_eq(result.points.to_int(), example[3], "%s points" % label)
 		assert_eq(state.score.to_int(), example[3], "%s score" % label)
 		assert_true(state.cells.has(F.e(example[2])), "%s result is on the board" % label)
+		# M7 and M8 have 8 or more tiles: 1 chain star each.
+		assert_eq(result.chain_stars_earned, 1 if values.size() >= 8 else 0, "%s chain star" % label)
 		_assert_replays(result, label)
 
 
@@ -184,7 +190,7 @@ func test_at_29_gravity_example_g1() -> void:
 	var board: PackedInt64Array = F.with_column(F.board_d(), 2, PackedInt64Array([4, 16, 2, 8, 8, 8, 32, 64]))
 	var state: RunState = F.state(board, 0)
 	var result: MoveResult = _commit(state, Records.new(), [Vector2i(2, 3), Vector2i(2, 4), Vector2i(2, 5)], F.seeded(29))
-	assert_eq(result.points.to_int(), 24, "points 24")
+	assert_eq(result.points.to_int(), 24, "points 24: a 3 tile chain has no bonus")
 	assert_eq(F.v(result.result_value), 16, "result 16")
 	var column: PackedInt64Array = F.column_of(state.cells, 2)
 	assert_eq(column.slice(2), PackedInt64Array([4, 16, 2, 16, 32, 64]), "rows 2 to 7")
@@ -362,7 +368,7 @@ func test_at_100_two_values_clear_at_once() -> void:
 		var state: RunState = F.state(board, 0)
 		var result: MoveResult = RunRules.commit_chain(state, Records.new(), chain, F.seeded(seed_value), config)
 		var problem: String = ""
-		if state.score.to_int() != 4096 or F.v(state.value_at(Vector2i(3, 7))) != 4096:
+		if state.score.to_int() != 4506 or F.v(state.value_at(Vector2i(3, 7))) != 4096:
 			problem = "score %s, (3,7) = 2^%d" % [state.score.to_decimal(), state.value_at(Vector2i(3, 7))]
 		elif result.cleared_small.size() != 20 or result.cleared_values != F.ev(PackedInt64Array([2, 4])):
 			problem = "cleared %d tiles %s" % [result.cleared_small.size(), result.cleared_values]
@@ -415,11 +421,11 @@ func test_at_79_commit_before_the_undo_refusal() -> void:
 	var state: RunState = F.state(board, 30)
 	var result: MoveResult = _commit(state, Records.new(), [Vector2i(0, 7), Vector2i(1, 7), Vector2i(2, 7), Vector2i(3, 7), Vector2i(4, 7), Vector2i(4, 6), Vector2i(3, 6)], F.seeded(79))
 	assert_true(result.accepted, "the path commits")
-	assert_eq(result.points.to_int(), 96, "worth 96")
+	assert_eq(result.points.to_int(), 115, "worth 115: sum 96 and bonus 19")
 	assert_eq(F.v(result.result_value), 64, "makes a 64")
-	assert_eq(state.score.to_int(), 126, "score 126")
+	assert_eq(state.score.to_int(), 145, "score 145")
 	assert_eq(F.v(state.highest()), 64, "H = 64")
-	assert_eq(state.snapshot_points.to_int(), 96, "the snapshot holds the 96 points")
+	assert_eq(state.snapshot_points.to_int(), 115, "the snapshot holds the 115 points")
 
 
 func test_at_80_commit_snapshot_keeps_the_tiles_it_cleared() -> void:
@@ -440,8 +446,8 @@ func test_at_81_commit_before_the_shuffle_and_undo() -> void:
 	assert_eq(F.values_of(board, [Vector2i(0, 7), Vector2i(1, 7), Vector2i(2, 7), Vector2i(3, 7), Vector2i(4, 7)]), PackedInt64Array([8, 8, 8, 16, 8]), "row 7 reads 8, 8, 8, 16, 8")
 	var state: RunState = F.state(board, 5000)
 	var result: MoveResult = _commit(state, Records.new(), [Vector2i(0, 7), Vector2i(1, 7), Vector2i(2, 7), Vector2i(3, 7)], F.seeded(81))
-	assert_eq(result.points.to_int(), 40, "worth 40")
-	assert_eq(state.score.to_int(), 5040, "score 5,040")
+	assert_eq(result.points.to_int(), 44, "worth 44: sum 40 and bonus 4")
+	assert_eq(state.score.to_int(), 5044, "score 5,044")
 	assert_eq(state.snapshot_cells, board, "snapshot is the setup board")
 
 
@@ -765,11 +771,12 @@ func test_random_chain_play_keeps_every_invariant() -> void:
 
 
 func _check_after_commit(before: RunState, state: RunState, records: Records, result: MoveResult, chain: Array[Vector2i]) -> String:
-	var total: int = 0
-	for value: int in F.values_of(before.cells, chain):
-		total += value
+	var exponents: PackedInt64Array = PackedInt64Array()
+	for cell: Vector2i in chain:
+		exponents.append(before.cells[_idx(cell)])
+	var total: int = F.plain_points(exponents)
 	if not result.points.equals(F.big(total)) or not state.score.equals(before.score.add(F.big(total))):
-		return "points %s for a sum of %d" % [result.points.to_decimal(), total]
+		return "points %s, expected %d" % [result.points.to_decimal(), total]
 	var floor_now: int = CoreRules.window_floor(state.highest(), config)
 	for value: int in state.cells:
 		if value < 1:

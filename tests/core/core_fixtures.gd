@@ -234,6 +234,40 @@ static func records(best_score: int, best_tile: int) -> Records:
 	return result
 
 
+## The GDD 11.6 tables, written out again here so tests can check ChainBonus against plain int
+## arithmetic that shares no code with it.
+const LENGTH_PERCENT: Array[int] = [0, 10, 16, 20, 23, 26, 28, 30, 32, 33, 35]
+const VARIETY_PERCENT: Array[int] = [5, 8, 10, 12, 13, 14, 15]
+
+
+## The sum of the tiles with these exponents, as a plain int (exponents up to 61, short chains).
+static func plain_sum(exponents: PackedInt64Array) -> int:
+	var total: int = 0
+	for exponent: int in exponents:
+		total += 1 << exponent
+	return total
+
+
+## The chain bonus share in percent for these exponents, from the GDD tables, with plain ints.
+@warning_ignore("integer_division")
+static func plain_share(exponents: PackedInt64Array) -> int:
+	var step: int = mini(exponents.size() / 4, 10)
+	var distinct: Dictionary = {}
+	for exponent: int in exponents:
+		distinct[exponent] = true
+	var share: int = LENGTH_PERCENT[step]
+	if distinct.size() >= 3:
+		share += VARIETY_PERCENT[mini(distinct.size() - 3, 6)]
+	return share
+
+
+## The points of a chain (sum plus bonus, halves up) as a plain int. Sums below 2^55 only.
+@warning_ignore("integer_division")
+static func plain_points(exponents: PackedInt64Array) -> int:
+	var sum: int = plain_sum(exponents)
+	return sum + (sum * plain_share(exponents) + 50) / 100
+
+
 static func seeded(seed_value: int) -> RunRandom:
 	var rng: RunRandom = RunRandom.new()
 	rng.set_seed(seed_value)

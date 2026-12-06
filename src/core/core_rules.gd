@@ -10,7 +10,8 @@ class_name CoreRules extends RefCounted
 ## cells never take part in a chain or a pair.
 ##
 ## The ceiling (D-37, section 17) has one fit test, _chain_fits: the chain's
-## merge result is at most max_exponent, and the score after the chain stays
+## merge result is at most max_exponent, and the score after the chain's
+## points (sum plus bonus, D-48) stays
 ## below 2^max_score_bits. Joining, the full chain check, the move check and
 ## RunRules.commit_chain all use it, so what the player can drag, what is
 ## highlighted, what counts as a move and what commits always agree. The
@@ -120,11 +121,26 @@ static func free_earned(run_highest: int, config: GameConfig) -> int:
 	return stars(run_highest, config) / config.stars_per_free_booster
 
 
-## TH3, D-46. Free boosters held: earned from state.run_highest minus
+## D-50. Total stars S: the D-45 stars of the run highest tile plus the chain stars.
+static func total_stars(state: RunState, config: GameConfig) -> int:
+	return stars(state.run_highest, config) + state.chain_stars
+
+
+## D-50. Free boosters earned E: S divided by STARS_PER_FREE_BOOSTER, rounded
+## down (0 when that constant is not positive), plus the chain free boosters.
+@warning_ignore("integer_division")
+static func free_earned_total(state: RunState, config: GameConfig) -> int:
+	var from_stars: int = 0
+	if config.stars_per_free_booster > 0:
+		from_stars = total_stars(state, config) / config.stars_per_free_booster
+	return from_stars + state.chain_free
+
+
+## TH3, D-46, D-50. Free boosters held: earned (free_earned_total) minus
 ## state.free_used. A valid run never uses more than it earned (GDD 15.1), so
 ## this is 0 or more for every state the save code accepts.
 static func free_held(state: RunState, config: GameConfig) -> int:
-	return free_earned(state.run_highest, config) - state.free_used
+	return free_earned_total(state, config) - state.free_used
 
 
 ## D-45. Every exponent that leaves the spawn window when the floor rises from
@@ -293,18 +309,22 @@ static func _headroom(score: BigNum, limit: int) -> BigNum:
 	return _room
 
 
-## The one fit test (D-37, SEC-01, section 17) for tiles with these
-## exponents: every value from 1 to max_exponent, the merge result at most max_exponent,
-## and score plus the points below 2^max_score_bits. A null score is a
-## programming error: it is reported and nothing fits.
-## The points P lie between 2^merge and 2^(merge + 1) - 1. So when the score
-## and the points are both below 2^(max_score_bits - 1) the sum fits without
-## working anything out. Otherwise the sum fits exactly when P is at most
-## the headroom (see _headroom), and bit lengths decide that unless the
-## headroom has merge + 1 bits too; only then are the points worked out and
-## compared. Each path is exact, so every caller gets the same answer the
-## full sum would give (SEC-06). Internal to core: RunRules relies on it
-## through is_valid_chain.
+## The one fit test (D-37, SEC-01, section 17, D-48) for tiles with these
+## exponents: every value from 1 to max_exponent, the merge result at most
+## max_exponent, and score plus the chain's points (sum plus bonus) below
+## 2^max_score_bits. A null score is a programming error: it is reported and
+## nothing fits.
+## The sum S lies in [2^merge, 2^(merge + 1)). While the tables give at most
+## 100 percent in all (the GDD keeps them at 50) the bonus is at most S, so
+## the points P stay below 2^(merge + 2). When the score is below
+## 2^(max_score_bits - 1) and merge + 3 is at most max_score_bits, the sum
+## fits without working anything out. Otherwise P fits exactly when it is at
+## most the headroom (see _headroom). Bit lengths decide that unless the
+## headroom has merge + 1 or merge + 2 bits; only then are the points worked
+## out and compared. Each path is exact, so every caller gets the answer the
+## full sum would give (SEC-06). Tables above 100 percent skip the quick
+## paths and always work the points out. Internal to core: RunRules relies on
+## it through is_valid_chain.
 static func _chain_fits(values: PackedInt64Array, score: BigNum, config: GameConfig) -> bool:
 	for value: int in values:
 		if value <= 0 or value > config.max_exponent:
@@ -316,15 +336,19 @@ static func _chain_fits(values: PackedInt64Array, score: BigNum, config: GameCon
 		push_error("CoreRules: the fit test needs the run's score")
 		return false
 	var limit: int = config.max_score_bits
-	if score.bit_length() < limit and merge + 2 <= limit:
+	var quick: bool = ChainBonus.max_share(config) <= 100
+	if quick and score.bit_length() < limit and merge + 3 <= limit:
 		return true
 	var room: BigNum = _headroom(score, limit)
 	if room == null:
 		return false
-	var room_bits: int = room.bit_length()
-	if room_bits != merge + 1:
-		return room_bits > merge + 1
-	return _points_of(values).compare(room) <= 0
+	if quick:
+		var room_bits: int = room.bit_length()
+		if room_bits > merge + 2:
+			return true
+		if room_bits < merge + 1:
+			return false
+	return ChainBonus.points(values, config).compare(room) <= 0
 
 
 ## The bit length minus 1 of the sum of 2^k over values, all positive: a

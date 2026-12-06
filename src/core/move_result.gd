@@ -10,7 +10,7 @@ var kind: Kind
 var accepted: bool = false
 var refusal: StringName = &""           # &"" when accepted, else for example &"invalid_chain", &"cannot_afford", &"no_snapshot", &"bad_target", &"not_now"
 var booster_id: StringName = &""
-var points: BigNum = BigNum.zero()      # added by a chain (0 for boosters)
+var points: BigNum = BigNum.zero()      # added by a chain: its sum plus its bonus (0 for boosters)
 var cost: BigNum = BigNum.zero()        # charged by a booster (0 when it used a free booster)
 var cells_before: PackedInt64Array = PackedInt64Array()
 var cells_after: PackedInt64Array = PackedInt64Array()
@@ -26,8 +26,8 @@ var cleared_values: PackedInt64Array = PackedInt64Array()    # D-38: distinct ex
 ## D-45: every exponent that left the spawn window in this move, ascending: floor_before up to
 ## floor_after - 1. Empty when the floor did not rise. The clear notice names these (AT-104).
 var notice_values: PackedInt64Array = PackedInt64Array()
-var stars_earned: int = 0               # D-45: stars this move earned (0, 1, or more when the floor jumps)
-var free_earned: int = 0                # D-46: free boosters this move earned
+var stars_earned: int = 0               # D-45, D-50: every star this move earned (total stars after minus before). 0 for an Undo.
+var free_earned: int = 0                # D-46, D-50: every free booster this move earned (earned after minus before). 0 for an Undo.
 var free_used: bool = false             # D-46: this booster used a free booster, so cost is 0
 var fall_from: Array[Vector2i] = []     # gravity: tile at fall_from[i] moved to fall_to[i]
 var fall_to: Array[Vector2i] = []
@@ -38,3 +38,9 @@ var new_best_tile: bool = false
 var has_valid_move: bool = true         # after the move (D-15)
 var offer_opens: bool = false           # set by GameSession: the no moves offer opens after this move
 var run_ends: bool = false              # set by GameSession: the run ends after this move
+## Version 2 (docs/ARCHITECTURE.md section 18.1).
+var reward: ChainReward = null          # an accepted chain's reward, in both modes; null otherwise. points equals reward.points.
+var chain_stars_earned: int = 0         # D-50: 0 or 1
+var chain_free_earned: int = 0          # D-50: 0 or 1
+var moves_left: int = -1                # a challenge move: moves left after it. -1 in the standard game.
+var drop_positions: PackedInt32Array = PackedInt32Array()   # a challenge move: every column's queue position after it. Empty in the standard game.

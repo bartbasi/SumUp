@@ -232,7 +232,7 @@ func test_at_119_two_stars_in_one_move() -> void:
 			problem = "earned %d stars and %d free boosters" % [result.stars_earned, result.free_earned]
 		elif result.notice_values != F.ev(PackedInt64Array([2, 4])):
 			problem = "notice values %s" % result.notice_values
-		elif state.score.to_int() != 4096 or result.cleared_small.size() != 20:
+		elif state.score.to_int() != 4506 or result.cleared_small.size() != 20:
 			problem = "score %s, %d cleared" % [state.score.to_decimal(), result.cleared_small.size()]
 		if not problem.is_empty():
 			fail("seed %d: %s" % [seed_value, problem])

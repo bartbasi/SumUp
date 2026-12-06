@@ -68,12 +68,23 @@ func _values_on(board: PackedInt64Array, chain: Array[Vector2i]) -> PackedInt64A
 	return values
 
 
-## The points worked out the slow, plain way: one pow2 per tile, added up.
-func _plain_points(values: PackedInt64Array) -> BigNum:
+## The sum worked out the slow, plain way: one pow2 per tile, added up.
+func _plain_sum(values: PackedInt64Array) -> BigNum:
 	var total: BigNum = BigNum.zero()
 	for value: int in values:
 		total = total.add(BigNum.pow2(value))
 	return total
+
+
+## The points the slow, plain way (D-48): the plain sum plus its bonus, with the
+## share from the tables written out in the fixtures, the product by repeated
+## addition and one division by 100 (halves up).
+func _plain_points(values: PackedInt64Array) -> BigNum:
+	var sum: BigNum = _plain_sum(values)
+	var product: BigNum = BigNum.zero()
+	for count: int in F.plain_share(values):
+		product = product.add(sum)
+	return sum.add(product.add(BigNum.from_int(50)).div_int(100))
 
 
 ## The fit test worked out the plain way, from the full sum, with compare
@@ -82,10 +93,9 @@ func _plain_fits(values: PackedInt64Array, score: BigNum, rules: GameConfig) -> 
 	for value: int in values:
 		if value <= 0 or value > rules.max_exponent:
 			return false
-	var points: BigNum = _plain_points(values)
-	if points.compare(BigNum.pow2(rules.max_exponent + 1)) >= 0:
+	if _plain_sum(values).compare(BigNum.pow2(rules.max_exponent + 1)) >= 0:
 		return false
-	return score.add(points).compare(BigNum.pow2(rules.max_score_bits)) < 0
+	return score.add(_plain_points(values)).compare(BigNum.pow2(rules.max_score_bits)) < 0
 
 
 ## Drags the whole ladder as the board does (step_chain, then
@@ -220,7 +230,8 @@ func _check_chains(rng: RandomNumberGenerator, rules: GameConfig, bases: Vector2
 	var checked: int = 0
 	for trial: int in trials:
 		var values: PackedInt64Array = _random_chain(rng, rng.randi_range(bases.x, bases.y))
-		assert_true(CoreRules._points_of(values).equals(_plain_points(values)), "%s: points of %s" % [label, values])
+		assert_true(CoreRules._points_of(values).equals(_plain_sum(values)), "%s: sum of %s" % [label, values])
+		assert_true(ChainBonus.points(values, rules).equals(_plain_points(values)), "%s: points of %s" % [label, values])
 		var board: PackedInt64Array = PackedInt64Array()
 		board.resize(rules.cell_count())
 		var path: Array[Vector2i] = F.snake_from_top(values.size())
@@ -285,5 +296,5 @@ func test_sec_06_points_match_the_plain_sum() -> void:
 			values.append(rng.randi_range(1, 2000))
 		cases.append(values)
 	for values: PackedInt64Array in cases:
-		assert_true(CoreRules._points_of(values).equals(_plain_points(values)), "points of %s" % values)
+		assert_true(CoreRules._points_of(values).equals(_plain_sum(values)), "sum of %s" % values)
 	assert_true(CoreRules._points_of(PackedInt64Array()).is_zero(), "no tiles, no points")
