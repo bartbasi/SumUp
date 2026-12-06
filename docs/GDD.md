@@ -1,14 +1,14 @@
 # SumUp: Game Design Document
 
-Owner: lead-game-designer. Status: approved by Bart at Hard Stop 1 on 2026-10-10. Decisions D-38 to D-43 were added after Hard Stop 1: they write out the three additions Bart made to v1 scope and close two gaps found in the design review. Decisions D-44 to D-46 were added on 2026-10-13 at Bart's request: How to play, stars and free boosters. On 2026-10-14 Bart replaced the main menu with a splash screen (D-47) and How to play with the INFO guide (D-44, rewritten). On 2026-10-17 Bart changed the copyright line to "Copyright 2026 Play, Inc." and added a Buy me a coffee button to the splash and About (D-47, section 15.5). On 2026-10-21 Bart removed the 64 bit limit after reaching it in real play: the score and tiles have no fixed size, with a far ceiling against tampered saves (D-37), and long scores and very large tiles get new display rules (D-31, D-32).
+Owner: lead-game-designer. Status: approved by Bart at Hard Stop 1 on 2026-10-10. Decisions D-38 to D-43 were added after Hard Stop 1: they write out the three additions Bart made to v1 scope and close two gaps found in the design review. Decisions D-44 to D-46 were added on 2026-10-13 at Bart's request: How to play, stars and free boosters. On 2026-10-14 Bart replaced the main menu with a splash screen (D-47) and How to play with the INFO guide (D-44, rewritten). On 2026-10-17 Bart changed the copyright line to "Copyright 2026 Play, Inc." and added a Buy me a coffee button to the splash and About (D-47, section 15.5). On 2026-10-21 Bart removed the 64 bit limit after reaching it in real play: the score and tiles have no fixed size, with a far ceiling against tampered saves (D-37), and long scores and very large tiles get new display rules (D-31, D-32). On 2026-12-05 Bart asked for version 2: a chain bonus with visible rewards, stars and a free booster from long chains, a high score list, 30 challenges with fixed drops, and a map. Decisions D-48 to D-57 write those rules down (sections 11.6 to 11.9, 15, 22). They are new and need Bart's sign-off.
 
 This document turns section 3 of docs/BRIEF.md into exact rules. The rules Bart confirmed are copied unchanged in section 4. Every gap the brief leaves open is settled here as a numbered designer decision (D-01, D-02, ...) with its reasoning and worked examples. Every tunable number lives in one table in section 18. Section 19 is the acceptance test list (AT-01, AT-02, ...) that QA walks and developers turn into unit tests. Section 20 lists the test hooks those tests need from the code. Section 21 holds the exact INFO guide text.
 
-All rules here describe the rules model only. They do not depend on any screen, so level goals could be added later. Nothing here is designed for level goals.
+All rules here describe the rules model only. They do not depend on any screen. Level goals were not part of version 1 and nothing here is designed for them. Version 2 adds challenges (section 22): short puzzles with a fixed score target, fixed drops and a move limit. They are separate from the standard game and share only the chain rules, the merge result and the chain bonus.
 
 ## 1. Decision summary
 
-One line per designer decision. Bart signed off on D-01 to D-37 at Hard Stop 1. D-38 to D-47 were added afterwards (section 1.1). D-04, D-15, D-25, D-31, D-32 and D-37 were rewritten on 2026-10-21, when the 64 bit limit was removed (section 1.1).
+One line per designer decision. Bart signed off on D-01 to D-37 at Hard Stop 1. D-38 to D-47 were added afterwards (section 1.1). D-48 to D-57 are the version 2 decisions of 2026-12-05 and wait for Bart's sign-off. D-04, D-15, D-25, D-31, D-32 and D-37 were rewritten on 2026-10-21, when the 64 bit limit was removed (section 1.1).
 
 | ID | Decision | Section |
 |---|---|---|
@@ -20,7 +20,7 @@ One line per designer decision. Bart signed off on D-01 to D-37 at Hard Stop 1. 
 | D-06 | The chain path may cross itself. Leaving the board keeps the chain. Lifting anywhere commits a chain of 2 or more. | 6 |
 | D-07 | A tile joins only when the finger is within 0.42 of the tile pitch from its center, so diagonal moves never catch the side tiles. | 6 |
 | D-08 | Only the first finger counts. Booster taps are ignored while a chain is being dragged. | 6 |
-| D-09 | A committed chain resolves in a fixed order: score, place result, clear the chain, clear small tiles (D-38), gravity, spawn, records, save, move check. | 8 |
+| D-09 | A committed chain resolves in a fixed order: snapshot, score (sum plus chain bonus, D-48), place result, clear the chain, clear small tiles (D-38), gravity, spawn, records and stars (chain stars too, D-50), save, move check. | 8 |
 | D-10 | Spawn window: four values in a row, the top one is the larger of 16 and highest tile divided by 64. Weights 40, 30, 20, 10 from smallest to largest. | 9 |
 | D-11 | The spawn window is worked out from the board at the moment of spawning, after gravity. A merge or Hammer that changes the highest tile changes the window at once. | 9 |
 | D-12 | Empty cells fill column by column from the left, and from the top row down inside each column. | 9 |
@@ -29,7 +29,7 @@ One line per designer decision. Bart signed off on D-01 to D-37 at Hard Stop 1. 
 | D-15 | A board has a valid move if and only if two touching tiles (eight directions) have the same value and that pair fits under the ceiling (D-37): its merge is at most 2^65535 and its points keep the score below 2^65600. | 12 |
 | D-16 | Best Score updates live whenever the current score goes above it. Confirmed by Bart at Hard Stop 1. | 11 |
 | D-17 | Best Tile is the highest value ever on the board, from any source (merge, Double, spawn). It never goes down. | 11 |
-| D-18 | Only committed chains add points. Boosters never add points. | 11 |
+| D-18 | Only committed chains add points (the sum plus the chain bonus, D-48). Boosters never add points. | 11 |
 | D-19 | No moves left: the run pauses on an offer of every booster the player can afford and use, with one suggested rescue marked (D-42). The run ends only when the player taps End run, or at once if nothing is usable. | 12 |
 | D-20 | Cost basis B is the larger of the highest tile on the board and 128. Hammer costs B, Swap B, Shuffle B, Double 2 times B, Undo half of B. | 13.2 |
 | D-21 | A cost is read from the board when the booster is used and charged only when its effect applies. | 13.1 |
@@ -38,7 +38,7 @@ One line per designer decision. Bart signed off on D-01 to D-37 at Hard Stop 1. 
 | D-24 | Swap works on any two tiles anywhere. Tapping the selected tile again deselects it. A tile with the same value as the selected one cannot be picked. | 13.4 |
 | D-25 | Shuffle always leaves at least one valid chain when the board holds two tiles of equal value whose pair fits (D-15). Every board real play reaches holds such a pair, except at the ceiling. | 13.5 |
 | D-26 | Double doubles one tile in place. No gravity and no spawn, unless the Double raises the spawn window and small tiles clear (D-38). | 13.6 |
-| D-27 | Undo goes back one step only. It restores the board from before the last chain and takes that chain's points off the score. Every cost paid since then stays spent, including Undo's own cost. | 13.7 |
+| D-27 | Undo goes back one step only. It restores the board from before the last chain and takes that chain's points (bonus included) off the score. Every cost paid since then stays spent, including Undo's own cost. It also takes back the chain star and chain free booster that chain earned (D-50). | 13.7 |
 | D-28 | Undo is affordable only when the score minus the last chain's points is at least the Undo cost. | 13.7 |
 | D-29 | Undo does not lower Best Score or Best Tile and does not rewind the random number generator. | 13.7 |
 | D-30 | Score never goes below zero: the rules model refuses any booster the player cannot afford. It never clamps a negative score to zero. | 13.8 |
@@ -55,10 +55,20 @@ One line per designer decision. Bart signed off on D-01 to D-37 at Hard Stop 1. 
 | D-41 | This run's highest tile is the highest value on the board at any time this run, from any source. Hammer and Undo never lower it. It is saved with the run and shown on the end of run screen with the final score, Best Score, Best Tile, New game and the button back to the splash (D-47). | 11.4, 12.3 |
 | D-42 | The no moves offer marks Shuffle as the suggested rescue when it is usable, otherwise Undo when it is usable, otherwise nothing. | 12.2 |
 | D-43 | Hammer and Double act on one tap, and Swap acts on the tap of its second tile. There is no select then confirm step. A highlight under a pressed finger is press feedback only. | 13.1 |
-| D-44 | INFO (replaces How to play, 2026-10-14): one guide of seventeen short sections of fixed text (IN17, big numbers, added on 2026-10-21) covering every rule the player meets, four with an example row of real tiles in the current skin. It opens only from INFO on the splash or in Pause, and back returns to where it was opened. | 21 |
-| D-45 | Stars: one star for each value that leaves the spawn window for the first time in a run, from the first 2K tile on. The count is worked out from this run's highest tile and never stored, so Hammer, Undo and loading can never add one twice (128K gives 7 stars). A floor rise that removes no tile still earns its star. Every star move shows the clear notice with the stars earned. | 11.5 |
-| D-46 | Free boosters: every 3 stars earn one, with no cap. While one is held, the next booster used is free whatever the score, and other conditions still apply. Cancelling targeting keeps it, Undo never gives one back, unused ones end with the run. The run saves how many were used. | 13.9 |
-| D-47 | Splash screen (replaces the main menu, 2026-10-14): it shows at every launch of the app, with or without a saved run, and from the end of run screen. It holds the Settings gear, Best Score, Best Tile and three buttons: PLAY continues the saved run or starts a new one, INFO opens the guide, ABOUT opens About. Below them sits a small Buy me a coffee button (2026-10-17, section 15.5). Back on it quits. Coming back to an app still running in the background does not show it. | 15.4 |
+| D-44 | INFO (replaces How to play, 2026-10-14): one guide of 23 short sections of fixed text (IN17, big numbers, added on 2026-10-21, and IN18 to IN23 for version 2) covering every rule the player meets, five with an example row of real tiles in the current skin. It opens only from INFO on the splash or in Pause, and back returns to where it was opened. | 21 |
+| D-45 | Stars: one star for each value that leaves the spawn window for the first time in a run, from the first 2K tile on. The count is worked out from this run's highest tile and never stored, so Hammer, Undo and loading can never add one twice (128K gives 7 stars). A floor rise that removes no tile still earns its star. Every star move shows the clear notice with the stars earned. Version 2 adds chain stars on top of these (D-50). | 11.5 |
+| D-46 | Free boosters: every 3 stars earn one, with no cap (stars now include chain stars, and a chain of 16 or more earns one more, D-50). While one is held, the next booster used is free whatever the score, and other conditions still apply. Cancelling targeting keeps it, Undo never gives one back, unused ones end with the run. The run saves how many were used. | 13.9 |
+| D-47 | Splash screen (replaces the main menu, 2026-10-14): it shows at every launch of the app, with or without a saved run, and from the end of run screen. It holds the Settings gear, Best Score, Best Tile and three buttons: PLAY continues the saved run or starts a new one, INFO opens the guide, ABOUT opens About. Below them sits a small Buy me a coffee button (2026-10-17, section 15.5). Back on it quits. Coming back to an app still running in the background does not show it. Version 2 changes its buttons (D-56). | 15.4 |
+| D-48 | Chain bonus (2026-12-05): a chain scores its sum plus a bonus, which is a percent of the sum rounded to the nearest whole point, halves up. The percent is a length share (4 to 7 tiles 10, 8 to 11 tiles 16, then 20, 23, 26, 28, 30, 32, 33, 35 at 40 tiles) plus a variety share for 3 or more different values (5, 8, 10, 12, 13, 14, then 15 for 9 or more). The merge result still comes from the sum alone. Standard game and challenges. | 11.6 |
+| D-49 | What the player sees of the bonus: while dragging, the step word, the bonus so far, "Mix of N" and the star and free booster marks; on commit a reward that grows with the step (Nice, Great, Superb, Amazing, Incredible) plus Mix, star and free booster moments. 2 and 3 tile chains stay as quiet as today. No new sound. | 11.7 |
+| D-50 | Chain stars: a chain of 8 or more tiles earns 1 star, always just one; 16 or more also earns 1 free booster. Stars = D-45 stars + chain stars. Free boosters earned = stars divided by 3, rounded down, + chain free boosters. Both chain counts are saved. Undo takes back what the undone chain earned, never raises the held count and never takes it below zero. No stars or free boosters in challenges. | 11.8, 13.9 |
+| D-51 | High score list: the 10 best runs of the standard game on this phone, each with the run's peak score, highest tile and end date. A run enters when it ends or is given up with New game. A version 1 profile starts with one row holding its Best Score. The list screen also shows the run in progress as a live row, so the top row always matches Best Score. Challenges never touch it. | 11.9 |
+| D-52 | A challenge is a fixed puzzle: a board of 5 columns by 5 or 6 rows, 3, 5 or 10 moves, a target score and one fixed queue of drops per column. Tiles enter a column from the top, so the first tile in the queue lands lowest. The next 3 of every column show above it. A queue that runs out repeats from its start. | 22.1 |
+| D-53 | Challenge rules: the chain rules, merge result and chain bonus of the standard game, nothing else. No boosters, stars, clearing or records. Won the moment a resolved move leaves the score at the target or above, lost when the moves run out or no move is left. Free retries. An attempt is never saved; only "beaten" is kept, per challenge. | 22.2 |
+| D-54 | Difficulty: each of the 30 stops has a tier and must pass measurable criteria (greedy and lookahead players fail, most first moves are dead, the drops and their order matter, the bonus matters). The core-logic-dev's solver proves the best score exactly for 3 and 5 moves, and proves only beatability for 10 moves. | 22.3 |
+| D-55 | The map: 30 stops on a winding path, beaten, next, open and locked. A stop is open when at most 3 unbeaten stops come before it. Tapping an open stop shows its number, moves and target, then Play. Progress reads "N of 30". | 22.4 |
+| D-56 | Entry points: the splash gets Challenges and High scores (order Play, Challenges, High scores, Info, About). Pause in a standard run gets a Home choice that saves and shows the splash, where Play continues the run. Pause in a challenge offers Resume, Restart and Map. | 22.5, 15.4 |
+| D-57 | Saving for version 2: the run saves chain stars, chain free boosters, the peak score and what the Undo snapshot's chain earned; the profile saves the high score list and the beaten challenges. A save from version 1 loads with chain stars 0, peak score equal to its score, a list seeded from Best Score and no challenges beaten. | 15.1 |
 
 ### 1.1 Sign-off
 
@@ -75,6 +85,7 @@ One line per designer decision. Bart signed off on D-01 to D-37 at Hard Stop 1. 
 - On 2026-10-21 Bart reached the 64 bit score limit in real play. His saved run had a score of 9,221,253,119,629,040,934 on a board of mostly 2^56 tiles. The smallest join on it (two 2^50) would score 2^51, which no longer fit under 2^63 minus 1, so every chain was refused while the joinable highlight still showed. The old D-37 had said only a hand edited save could come near the limit; that was wrong (D-37 explains why). Bart approved all the recommendations ("approve all recommendations"): the score is kept exactly with no 64 bit limit; tiles keep doubling past 2^62; a far ceiling remains only against tampered saves (MAX_EXPONENT 65535, MAX_SCORE_BITS 65600); long scores show at most 10 digits plus a letter (D-32); tile labels continue past T with Q and then a letter scheme (D-31). Rewritten: D-04, D-15, D-25, D-31, D-32, D-37, the 6.1 and 6.7 joining and highlight lists, 13.1 usability, 13.2 costs, 13.5 Shuffle's fallback, 13.6 Double's targets, 15.1 save ranges, sections 17 and 18. The save format does not change, and every earlier save loads unchanged, Bart's included. AT-143 and AT-144 now test the new ceiling; AT-85 to AT-88, AT-95, AT-117 and AT-56 are updated; AT-159 to AT-169 are new.
 - Also on 2026-10-21 Bart asked for the Buy me a coffee button on the play screen too, never in the way of play (section 15.5, placement in DESIGN_SYSTEM.md 7.15). It holds no game rules, so it has no D number. It shows only where the screen has spare room, hides while the offer, Pause, targeting, the new game confirmation or the end of run screen is open, and fires only on its own tap. AT-155 and AT-157 are updated; AT-170 and AT-171 are new. Bart then approved a quiet Buy me a coffee row in the Pause panel too: coming back from the browser shows Pause as it was, run untouched (AT-155, AT-157, AT-171 (d)).
 - On 2026-10-21 (QA Lows) Bart approved fixing the six Low QA findings. In this document: AT-170 (a) no longer expects a fixed score of 5,008, because the slide to the button can pass over tiles that join or backtrack; the chain as built commits as usual (D-06) and no hand off happens (QA21-01). AT-168 now says the automated unit test may run at least 10 seeds instead of 200, with every other part as written (500 actions, all five boosters, every touching neighbor, the highlight checked after boosters too); the full 200 seed run is QA's check at each review (QA21-02). The automated test may also steer half its drag starts and finger moves toward joinable tiles so it reaches the ceiling; QA's run stays purely random. AT-166 now reads the tile suffix from the label of exponent 10s + 1 minus its leading "2", since 2^10 shows in full as "1024" and gave no suffix for s = 1 (found by the core-logic-dev).
+- On 2026-12-05 Bart asked for version 2 (D-48 to D-57, waiting for his sign-off). Chain bonus for long and varied chains with visible rewards that grow with the chain (D-48, D-49); a star for a chain of 8 or more tiles and a free booster use for 16 or more, which Bart chose over 9 and 17 (D-50); a high score list (D-51); 30 challenges of 3, 5 and 10 moves with fixed drops shown as Next tiles (D-52 to D-54, Bart's choices); a map as a challenge path (D-55); and a way into both from the splash, with Home in Pause (D-56, the DM's addition the same day). Saving is D-57. Where the designer departed from the DM's first recommendation: the bonus rounds to the nearest point, not down, because four 2s would score no bonus at all (11.6); Undo is charged normally when every free booster held would be taken back by it, so a long chain cannot be redone for free new tiles (11.8); the high score list shows the run in progress as a live row, so Best Score and the top row always agree (11.9). Existing tests whose numbers change because of the bonus were updated in place (AT-17, AT-20, AT-25, AT-26, AT-79, AT-81, AT-100, AT-170). New tests AT-172 to AT-217. Open for Bart: how often free boosters will come from chain stars (section 17.1) is the least certain number in this document, and is the first thing to check in play.
 
 ### 1.2 Decisions highlighted for Hard Stop 1
 
@@ -109,13 +120,22 @@ These settled gaps the brief left open and shape how the game feels, so they wer
 | Window floor | The smallest value in the spawn window: the larger of 16 and H / 64, divided by 8. It is 2 until H reaches 2048, then H / 512. |
 | Joinable tile | A tile that would join the chain if the finger moved onto it now (section 6.1). |
 | Run highest tile | The highest value that has been on the board at any time during this run (section 11.4). |
-| Stars | How many values have left the spawn window for the first time this run, worked out from the run highest tile (section 11.5). |
-| Free booster | One booster use that charges nothing. Every 3 stars earn one (section 13.9). |
+| Stars | The stars of D-45 (how many values have left the spawn window for the first time this run, worked out from the run highest tile, section 11.5) plus the chain stars (section 11.8). |
+| Free booster | One booster use that charges nothing. Every 3 stars earn one, and a chain of 16 or more tiles earns one more (sections 11.8 and 13.9). |
+| Chain star | A star earned by one chain of 8 or more tiles (D-50). Counted and saved, unlike the stars of D-45. |
+| Step | A chain's length divided by 4, rounded down. It sets the length share of the chain bonus (D-48). |
+| Variety | How many different tile values a chain holds. 3 or more earns the variety share (D-48). |
+| Chain bonus | The extra points a chain of 4 or more tiles scores on top of its sum (D-48). |
+| Points | What a committed chain adds to the score: its sum plus its chain bonus. |
+| Peak score | The highest score a run has held after any resolved move (section 11.9). |
+| Challenge | A fixed puzzle of 3, 5 or 10 moves with a target score (section 22). |
+| Queue | The fixed list of tiles that drop into one column of a challenge (section 22.1). |
+| Stop | One challenge on the map (section 22.4). |
 | Charge | What a booster use takes from the score: its cost (section 13.2), or 0 when a free booster is used. |
 | Valid move | Any chain of 2 or more tiles that the player could commit right now. |
 | Exponent | The k of a tile 2^k. The code keeps tiles as exponents (docs/ARCHITECTURE.md section 17). |
 | Ceiling | The far limit of D-37: no tile above 2^MAX_EXPONENT (2^65535), and the score always below 2^MAX_SCORE_BITS (2^65600). |
-| Fits | A chain fits when its merge result is at most 2^65535 and the score plus its sum stays below 2^65600 (D-37). |
+| Fits | A chain fits when its merge result is at most 2^65535 and the score plus its points (sum plus chain bonus, D-48) stays below 2^65600 (D-37). |
 
 ## 4. Confirmed rules (copied unchanged from docs/BRIEF.md, section 3)
 
@@ -134,6 +154,8 @@ These are Bart's words. Nothing in this document changes them. Sections 5 to 16 
 **After a merge.** The result lands on the last tile of the chain. Other chain tiles clear, tiles above fall down, and new tiles spawn from the top. Designer decides the spawn table: which values can spawn and how that range moves up as the board's highest tile grows.
 
 **Score.** Each committed chain adds the sum of its tile values to the score. Track Best Score and Best Tile separately, because spending on boosters lowers the final score.
+
+*Version 2 (2026-12-05) adds to this, it does not remove it:* a committed chain of 4 or more tiles also adds a chain bonus (D-48). Where this section says "the sum" for score, read "the points", which is the sum plus the bonus.
 
 **Game over.** No valid chain exists on the board. Designer decides how the game-over moment offers any booster the player can still afford (Shuffle is the obvious rescue) before the run ends.
 
@@ -181,7 +203,7 @@ Bart's decision (2026-10-21): the score is kept exactly with no 64 bit limit, an
 - The ceiling, two constants in section 18:
   - MAX_EXPONENT = 65535: no tile is ever above 2^65535.
   - MAX_SCORE_BITS = 65600: the score is always below 2^65600, a number of 19,748 digits.
-- A chain **fits** when both hold: its merge result (D-02) is at most 2^65535, and the score plus its sum stays below 2^65600.
+- A chain **fits** when both hold: its merge result (D-02) is at most 2^65535, and the score plus its points (its sum plus its chain bonus, D-48) stays below 2^65600. A pair has no bonus, so for a pair the points are the sum.
 
 **How far away the ceiling is.** These are estimates, written out so nobody repeats the old mistake:
 
@@ -194,7 +216,7 @@ Bart's decision (2026-10-21): the score is kept exactly with no 64 bit limit, an
 
 So no person playing normally will reach the tile ceiling, but it is decades of play, not "impossible". A program playing nonstop could reach it within a year. That is why the rules at the ceiling below are real rules that must work, not dead code.
 
-The score ceiling is much further. At the tile ceiling a typical score is about 18 times 2^65535 (section 17), or about 128 times it at Bart's own ratio, so below 2^65543. No chain can pay 2^65536 or more (its result would pass the tile ceiling), so climbing from there to 2^65600 would take about 2^64 more chains. Only a tampered save can bring the score near 2^65600.
+The score ceiling is much further. At the tile ceiling a typical score is about 18 times 2^65535 (section 17), or about 128 times it at Bart's own ratio, so below 2^65543. No chain can pay 2^65537 or more (its sum is below 2^65536 or its result would pass the tile ceiling, and the bonus is at most half the sum), so climbing from there to 2^65600 would take about 2^64 more chains. Only a tampered save can bring the score near 2^65600.
 
 Why keep a ceiling at all: a tampered save could otherwise hand the game a number with millions of digits, and every save check, display and sum would have to cope with it. The ceiling keeps every number the game handles to a known size. 65535 also keeps an exponent small, and 65600 leaves 65 bits of room above the largest tile, so the score ceiling never decides anything in real play.
 
@@ -224,7 +246,7 @@ As the finger moves, a tile T joins the chain only if all of these hold:
 2. T is not already in the chain.
 3. If the chain has 1 tile: T's value equals the last tile's value.
 4. If the chain has 2 or more tiles: T's value equals the last tile's value, or is exactly double it.
-5. The chain with T added fits (D-37): its merge result is at most 2^65535, and the score plus its sum stays below 2^65600. A chain can fail this only at the ceiling: with tiles near 2^65535, or with a score within the chain's sum of 2^65600.
+5. The chain with T added fits (D-37): its merge result is at most 2^65535, and the score plus its points (sum plus chain bonus, D-48) stays below 2^65600. A chain can fail this only at the ceiling: with tiles near 2^65535, or with a score within the chain's points of 2^65600. A longer chain can fail this although its first two tiles fit, because each added tile raises the sum and can raise the bonus (AT-176).
 
 If any condition fails, nothing happens. The finger may pass over T, and the chain stays as it was. Because a breaking tile can never join, the chain is valid at every moment once it has 2 tiles. The only "invalid chain" the player can lift on is a chain of 1 tile, which cancels with no penalty: board, score and Undo state stay exactly as they were.
 
@@ -236,7 +258,7 @@ The rules model also checks any chain handed to it before committing. A list of 
 - each cell touches the one before it;
 - the second value equals the first;
 - every later value equals the value before it or is double it;
-- it fits (D-37): its merge result is at most 2^65535, and the score plus its sum stays below 2^65600.
+- it fits (D-37): its merge result is at most 2^65535, and the score plus its points (sum plus chain bonus) stays below 2^65600.
 
 An invalid list is refused and changes nothing. Joining (condition 5 above) and this check use the same fit test, so a chain the player built by dragging is never refused at the commit.
 
@@ -298,7 +320,7 @@ row 7:    8   32    8
 | C7 | then (3,5) | 16 is double 8, joins | 2, 2, 4, 8, 16 | 32 |
 | C8 | then back to (2,5) | Previous tile, so 16 leaves | 2, 2, 4, 8 | 16 |
 | C9 | then (2,6) | Already in the chain, not the previous tile, ignored | 2, 2, 4, 8 | 16 |
-| C10 | lift | Commits: points +16, result 16 placed on (2,5), then gravity (section 8) | | |
+| C10 | lift | Commits: sum 16, chain bonus 2 (4 tiles, 3 different values, D-48), points +18, result 16 placed on (2,5), then gravity (section 8) | | |
 
 A second drag on the same board: start at (1,6) = 2, move to (1,5) = 4. The 4 does not join because the first two tiles must be equal. Lift: the chain has 1 tile, so it cancels. Nothing changes.
 
@@ -310,7 +332,7 @@ While a chain is being dragged, every joinable tile is highlighted, and no other
 2. It is not already in the chain.
 3. Chain of 1 tile: its value equals the first tile's value.
 4. Chain of 2 or more tiles: its value equals the last tile's value or is exactly double it.
-5. The chain with it added fits (D-37, condition 5 of 6.1). Added on 2026-10-21: before, the highlight left this out, and on Bart's board it showed tiles that every commit then refused.
+5. The chain with it added fits (D-37, condition 5 of 6.1, with the chain bonus in the points). Added on 2026-10-21: before, the highlight left this out, and on Bart's board it showed tiles that every commit then refused.
 
 Further rules:
 
@@ -357,7 +379,7 @@ Reasoning for rounding down rather than up:
 
 ### 7.2 Worked examples
 
-| # | Chain in drag order | Sum | Result (round down) | Round up would give | Points added |
+| # | Chain in drag order | Sum | Result (round down) | Round up would give | Sum added to the score (version 2 adds the chain bonus on top: see below) |
 |---|---|---|---|---|---|
 | M1 | 2, 2 | 4 | 4 (sum is already a power of two) | 4 | 4 |
 | M2 | 2, 2, 2 | 6 | 4 | 8 | 6 |
@@ -372,6 +394,24 @@ Reasoning for rounding down rather than up:
 | M11 | 2^62, 2^62 (past the old 64 bit limit, D-37) | 2^63 | 2^63, shown as 8aa | 2^63 | 2^63 (9,223,372,036,854,775,808) |
 
 Check of the "at least double the last tile" fact: M2 last tile 2, result 4. M6 last tile 32, result 64. M8 last tile 16, result 32. M9 last tile 1024, result 2048.
+
+Version 2 (D-48): the merge result comes from the sum alone, as above. The points added to the score are the sum plus the chain bonus. Chains of 2 or 3 tiles (M1, M2, M3, M11) have no bonus. The others, with the bonus:
+
+| # | Tiles | Different values | Length share | Variety share | Bonus | Points added |
+|---|---|---|---|---|---|---|
+| M1 | 2 | 1 | 0 | 0 | 0 | 4 |
+| M2 | 3 | 1 | 0 | 0 | 0 | 6 |
+| M3 | 3 | 2 | 0 | 0 | 0 | 16 |
+| M4 | 5 | 1 | 10 | 0 | 1 | 11 |
+| M5 | 6 | 5 | 10 | 10 | 13 | 77 |
+| M6 | 6 | 3 | 10 | 5 | 13 | 101 |
+| M7 | 11 | 3 | 16 | 5 | 7 | 39 |
+| M8 | 8 | 4 | 16 | 8 | 12 | 60 |
+| M9 | 4 | 2 | 10 | 0 | 307 | 3,379 |
+| M10 | 4 | 1 | 10 | 0 | 26 | 282 |
+| M11 | 2 | 1 | 0 | 0 | 0 | 2^63 |
+
+(Shares in percent. The working is in 11.6.)
 
 ### 7.3 Live preview (D-03)
 
@@ -398,13 +438,13 @@ Worked example, dragging chain M8 one tile at a time:
 
 **D-09. A committed chain resolves in this exact order:**
 
-1. Undo snapshot: store the board as it is now and the chain's sum (its points). This replaces any older snapshot (section 13.7).
-2. Add the sum to the score.
+1. Undo snapshot: store the board as it is now, the chain's points (its sum plus its chain bonus, D-48) and what the chain is about to earn: whether it earns a chain star and a chain free booster (D-50). This replaces any older snapshot (section 13.7).
+2. Add the points to the score. The merge result in step 3 comes from the sum alone, not from the points (D-02).
 3. Put the result value (section 7) in the chain's last cell.
 4. Empty every other cell of the chain. Then small tile clearing (D-38, section 9.4): if this chain raised the window floor, also empty every cell whose value is below the new window floor.
 5. Gravity: in each column, tiles move straight down to fill the empty cells below them, keeping their order. The result tile falls too if cells below it were emptied.
 6. Spawn: fill every empty cell (section 9). After gravity all empty cells are at the top of their columns.
-7. Records: Best Score becomes the larger of Best Score and the score. Best Tile becomes the larger of Best Tile and H. The run highest tile updates here too (D-41), and with it the stars and the free boosters earned (D-45, D-46).
+7. Records: Best Score becomes the larger of Best Score and the score. Best Tile becomes the larger of Best Tile and H. The run highest tile updates here too (D-41), and with it the stars and the free boosters earned (D-45, D-46). The run's peak score becomes the larger of itself and the score (section 11.9). If the chain had 8 or more tiles it earns its chain star, and with 16 or more also its chain free booster (D-50).
 8. Save the run (section 15).
 9. Move check: if the board has no valid move, open the no moves offer (section 12).
 
@@ -532,7 +572,7 @@ Worked examples. Boards D and E are defined in section 19.0.
   2. The floor rises from 2 to 4 and the 2 on (0,3) is cleared.
   3. Column 0 falls one row and (0,0) refills (say 8).
   4. (0,3) and (0,4) are both 4. The board has a valid move and the offer closes.
-- **CL3. Two values at once.** Board D with (0,7), (1,7), (2,7) and (3,7) all 1024. Score 0. H = 1024, floor 2. The player merges the four 1024s (sum 4,096). Result 4096 on (3,7), score 4,096. The floor rises from 2 to 8, so all twelve 2s and all eight 4s of Board D clear. With the three emptied chain cells, 23 cells refill from 8, 16, 32, 64.
+- **CL3. Two values at once.** Board D with (0,7), (1,7), (2,7) and (3,7) all 1024. Score 0. H = 1024, floor 2. The player merges the four 1024s (sum 4,096, bonus 410, points 4,506). Result 4096 on (3,7), score 4,506. The floor rises from 2 to 8, so all twelve 2s and all eight 4s of Board D clear. With the three emptied chain cells, 23 cells refill from 8, 16, 32, 64.
 - **CL4. Hammer lowers the floor, then a chain raises it again.** Board E with (2,7) = 2048, (4,6) = 1024 and (4,7) = 1024. Score 10,000.
   1. The player hammers the 2048 (cost 2,048, score 7,952). H drops to 1024 and the floor to 2. Column 2 falls one row, and the new tile at (2,0) can be a 2 (say it is).
   2. The player merges the 1024 pair. H is 2048 again and the floor rises to 4, so the 2 on (2,0) clears. Score 10,000.
@@ -564,12 +604,12 @@ Worked examples:
 
 ### 11.1 Score (D-18)
 
-- A committed chain adds its sum to the score.
+- A committed chain adds its points to the score. Points are the chain's sum plus its chain bonus (D-48, section 11.6). A chain of 2 or 3 tiles has no bonus, so its points are its sum. Corrected on 2026-12-05: before, a chain added only its sum.
 - Boosters never add points. Hammer, Swap, Shuffle and Double only cost points.
-- Undo takes away the points of the chain it undoes (section 13.7).
+- Undo takes away the points of the chain it undoes, bonus included (section 13.7).
 - A new run starts at 0.
 
-Worked example: score 0. Chain 2, 2, 2 adds 6 (score 6). Chain 4, 4, 8 adds 16 (score 22). Chain 8, 8 adds 16 (score 38).
+Worked example: score 0. Chain 2, 2, 2 adds 6 (score 6). Chain 4, 4, 8 adds 16 (score 22). Chain 8, 8 adds 16 (score 38). Chain 2, 2, 2, 2 (sum 8, 4 tiles, bonus 1) adds 9 (score 47).
 
 ### 11.2 Best Score (D-16)
 
@@ -630,6 +670,7 @@ Bart's request (2026-10-13): a star each time a low number is removed for the fi
 - A value leaves the spawn window when the window floor rises above it (D-38). From the first 2K tile on, each doubling of the highest tile moves the floor up one step, so one more value leaves: 2 at 2K, 4 at 4K, 8 at 8K, and so on.
 - Stars = how many times the window floor of the run highest tile has doubled above its starting value of 2. With the values in section 18: 0 while the run highest tile is 1024 or less, otherwise log2(run highest tile) minus 10.
 - The count depends on the run highest tile alone (D-41). It is worked out whenever it is needed and never stored.
+- **Version 2 (D-50):** this count is now called the D-45 stars. A run also earns chain stars from long chains (section 11.8). They are counted and saved. The stars the player sees and the stars that earn free boosters are the D-45 stars plus the chain stars. Every table in this section that says "Stars" or "Free boosters earned" assumes 0 chain stars and 0 chain free boosters, which is the case in every example here. "A star" in the rest of this section means a D-45 star, and the clear notice below shows D-45 stars only; chain stars have their own reward (D-49).
 
 | Run highest tile | Its window floor | Stars | Free boosters earned (D-46) |
 |---|---|---|---|
@@ -719,6 +760,266 @@ Bart's request (2026-10-13): a star each time a low number is removed for the fi
 
 The next star would have come at 256K. The third free booster would have come at 512K (9 stars).
 
+### 11.6 Chain bonus (D-48)
+
+Bart's request (2026-12-05): connecting longer chains gives extra points, in steps at 4, 8, 12, 16, 20, 24, 28 tiles and so on, growing logarithmically. A chain of at least 4 tiles with more than 2 different numbers gets a further bonus, and more different numbers score higher.
+
+**D-48. The chain bonus.** It applies to every committed chain in the standard game and in challenges (D-53).
+
+Definitions, for the chain as it is when the finger lifts:
+
+- L: the number of tiles in the chain.
+- Step = L divided by 4, rounded down. A chain of 40 tiles is step 10, the highest the board allows. If the board ever grows, steps above 10 use the step 10 value.
+- Variety v: the number of different tile values in the chain. A chain starts with two equal tiles and every later tile equals the last or doubles it, so the values form a run of consecutive powers of two. A chain with v different values has at least v + 1 tiles, so 3 or more different values always means at least 4 tiles. The brief's "at least 4 tiles" condition is therefore met whenever the variety share applies, and the rules model does not need a separate check.
+
+Two tables, both in section 18:
+
+| Step | Tiles | Length share (percent of the sum) |
+|---|---|---|
+| 0 | 2 to 3 | 0 |
+| 1 | 4 to 7 | 10 |
+| 2 | 8 to 11 | 16 |
+| 3 | 12 to 15 | 20 |
+| 4 | 16 to 19 | 23 |
+| 5 | 20 to 23 | 26 |
+| 6 | 24 to 27 | 28 |
+| 7 | 28 to 31 | 30 |
+| 8 | 32 to 35 | 32 |
+| 9 | 36 to 39 | 33 |
+| 10 | 40 | 35 |
+
+| Different values v | Variety share (percent of the sum) |
+|---|---|
+| 1 or 2 | 0 |
+| 3 | 5 |
+| 4 | 8 |
+| 5 | 10 |
+| 6 | 12 |
+| 7 | 13 |
+| 8 | 14 |
+| 9 or more | 15 |
+
+The length share follows 10 times log2(1 + step), rounded. The variety share follows 5 times log2(v minus 1), rounded, and stops at 15 from 9 different values on. The most a chain can earn is 35 + 15 = 50 percent of its sum.
+
+**The bonus.** Add the two shares (in percent). Take that share of the sum once, rounded to the nearest whole point, with exact halves rounding up:
+
+bonus = (sum x share + 50) divided by 100, as a whole number division.
+
+**Points** = sum + bonus. The player scores the points. The merge result still comes from the sum alone (D-02), so the bonus never makes a bigger tile. Everything is exact whole number arithmetic with no floats, like the rest of the score (D-37). The score ceiling test uses the points (section 5, 6.1, AT-176).
+
+Reasoning:
+
+1. A share of the sum, not a flat number. Tiles reach 2^56 and beyond, so a flat bonus would mean nothing late in a run, or too much early. A share keeps the bonus worth the same fraction of a chain at every size.
+2. Logarithmic, as Bart asked. The first step (4 tiles) gives 10 percent. The next four steps add 6, 4, 3 and 3 points of share. Doubling the step count adds about 10 points of share, so long chains pay more but never run away.
+3. Two shares added, then one rounding. The player sees one bonus number and it matches one rounding. Two separate bonuses would round twice and could add up to a different number than the combined share.
+4. Round to nearest, not down. This is a change from the DM's first idea (round down). The smallest chain with a bonus, four 2s, has a sum of 8, and 10 percent of 8 is 0.8. Rounding down would give 0 and the player would reach a bonus step and score nothing for it. Rounding to nearest gives every chain of 4 or more tiles a bonus of at least 1: the smallest sum is 8 and the smallest share is 10 percent, so 0.8 rounds to 1.
+5. Variety is its own share. Bart asked that different numbers score higher, and a chain that climbs through 4 values is harder to plan than one made of one value. 5 percent for the first extra value is about half of the first length step, so variety matters but a longer chain still pays more.
+6. Pairs and triples have no bonus. A plain 2 or 3 tile chain scores exactly as in version 1. Version 1 players keep the feel of the basic move, and the bonus rewards going beyond it.
+
+Worked examples. The chain is in drag order. Shares are percent. "Earns" is from D-50.
+
+| # | Chain | Tiles | Step | v | Length share | Variety share | Share | Sum | Bonus | Points | Result | Earns |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CB1 | 2, 2, 4 | 3 | 0 | 2 | 0 | 0 | 0 | 8 | 0 | 8 | 8 | none |
+| CB2 | 4, 4, 4, 4 | 4 | 1 | 1 | 10 | 0 | 10 | 16 | 2 | 18 | 16 | none |
+| CB3 | 8, 8, 16, 32 | 4 | 1 | 3 | 10 | 5 | 15 | 64 | 10 | 74 | 64 | none |
+| CB4 | 16, 16, 16, 32, 32, 64, 64 | 7 | 1 | 3 | 10 | 5 | 15 | 240 | 36 | 276 | 128 | none |
+| CB5 | eight 4s | 8 | 2 | 1 | 16 | 0 | 16 | 32 | 5 | 37 | 32 | 1 star |
+| CB6 | 2, 2, 2, 2, 4, 4, 4, 4, 8, 8, 8, 8 | 12 | 3 | 3 | 20 | 5 | 25 | 56 | 14 | 70 | 32 | 1 star |
+| CB7 | eight 4s, then eight 8s | 16 | 4 | 2 | 23 | 0 | 23 | 96 | 22 | 118 | 64 | 1 star, 1 free booster |
+| CB8 | four 2^53, six 2^54, six 2^55, four 2^56 | 20 | 5 | 4 | 26 | 8 | 34 | 648,518,346,341,351,424 | 220,496,237,756,059,484 | 869,014,584,097,410,908 | 2^59 (512Q) | 1 star, 1 free booster |
+| CB9 | 2, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024 | 11 | 2 | 10 | 16 | 15 | 31 | 2,048 | 635 | 2,683 | 2048 | none |
+| CB10 | all 40 tiles of Board A2 (AT-25) | 40 | 10 | 1 | 35 | 0 | 35 | 80 | 28 | 108 | 64 | 1 star, 1 free booster |
+
+Check of the working, so the numbers can be turned into tests straight away:
+
+- CB2: 16 x 10 = 160, plus 50 is 210, divided by 100 is 2.
+- CB3: 64 x 15 = 960, plus 50 is 1,010, divided by 100 is 10.
+- CB4: 240 x 15 = 3,600, plus 50 is 3,650, divided by 100 is 36. The sum is 48 + 64 + 128 = 240, and the largest power of two not above it is 128.
+- CB5: 32 x 16 = 512, plus 50 is 562, divided by 100 is 5.
+- CB6: 56 x 25 = 1,400, plus 50 is 1,450, divided by 100 is 14. The sum is 8 + 16 + 32 = 56.
+- CB7: 96 x 23 = 2,208, plus 50 is 2,258, divided by 100 is 22. The sum is 32 + 64 = 96.
+- CB8: the sum is 4 x 2^53 + 6 x 2^54 + 6 x 2^55 + 4 x 2^56 = 72 x 2^53 (4 + 12 + 24 + 32 = 72), and 2^53 is 9,007,199,254,740,992, so the sum is 648,518,346,341,351,424. The share is 34, and 72 x 34 = 2,448, so the bonus is 2,448 x 2^53 divided by 100, rounded. 2,448 x 9,007,199,254,740,992 = 22,049,623,775,605,948,416. Plus 50 is 22,049,623,775,605,948,466, divided by 100 and cut is 220,496,237,756,059,484. The points are 648,518,346,341,351,424 + 220,496,237,756,059,484 = 869,014,584,097,410,908. The result is the largest power of two not above 72 x 2^53, which is 64 x 2^53 = 2^59. The score shows the bonus as 220,496,237B and the points as 869,014,584B (D-32).
+- CB9: the sum is 2 + (2 + 4 + 8 + ... + 1024) = 2 + 2,046 = 2,048. 2,048 x 31 = 63,488, plus 50 is 63,538, divided by 100 is 635. The tile count is 11, so the step is 2.
+- CB10: 80 x 35 = 2,800, plus 50 is 2,850, divided by 100 is 28.
+
+Rounding at the halves, as formula checks (AT-172, no chain has these exact sums and shares): a sum of 10 with a share of 15 percent is 1.5 and rounds up to 2. A sum of 30 with 15 percent is 4.5 and rounds up to 5. A sum of 10 with 10 percent is exactly 1. A sum of 5 with 10 percent is 0.5 and rounds up to 1.
+
+### 11.7 What the player sees of the bonus (D-49)
+
+Bart's request: the game rewards good chains visibly, and the reward grows with the chain, so that when a player does well the system rewards him. A plain 2 or 3 tile chain stays as quiet as today. Sound is not part of this request: there are no new sounds, and the click rules of section 16 do not change.
+
+**D-49. Before the lift.** While a chain is being dragged, the player is told these things, worked out again after every tile joins or leaves the chain (as the preview is, D-03). Where and how they look is a design system choice.
+
+1. Bonus step. From 4 tiles on, the step word of the table below and the bonus points the chain would add right now, for example "Great +5". It disappears if a backtrack takes the chain below 4 tiles. A short cue marks the moment a new step is reached (at 4, 8, 12 tiles and so on). The cue is not a sound.
+2. Variety. From 3 different values on, "Mix of N", where N is the number of different values. It changes when N changes and goes away when a backtrack brings N below 3.
+3. Star and free booster. From 8 tiles on, a star mark that says this chain will earn a star. From 16 tiles on, a free booster mark too. Neither shows in a challenge (D-53). They go away if a backtrack takes the chain below 8 or 16.
+4. The merge preview (D-03) stays exactly as it is. It shows the tile the sum makes. The bonus is shown beside it, never mixed into it.
+5. A chain of 2 or 3 tiles shows nothing of the above.
+
+**The reward levels.** The step sets the level. Rewards grow with the step: the size, brightness and length of the effect never get smaller as the step rises, and each change of word is a clear step up. The senior graphic designer chooses the look in every skin.
+
+| Step | Tiles | Reward level | Word | Extra moments on top |
+|---|---|---|---|---|
+| 0 | 2 to 3 | none | none | none |
+| 1 | 4 to 7 | 1 | Nice | Mix of N when v is 3 or more |
+| 2 | 8 to 11 | 2 | Great | the star moment |
+| 3 | 12 to 15 | 3 | Superb | the star moment |
+| 4 | 16 to 19 | 4 | Amazing | the star moment and the free booster moment |
+| 5 to 10 | 20 to 40 | 5 | Incredible | the star moment and the free booster moment |
+
+Mix of N can show at any level from 1 on. Within level 5 the strength keeps growing with the step, so a 40 tile chain is the strongest reward in the game.
+
+**After the lift.** When a chain of 4 or more tiles commits, the reward plays with the move's animation:
+
+1. The word of its level and the bonus points, as "<Word> +<bonus>". The bonus is written in the score format (D-32), so a large bonus shows as in "Incredible +220,496,237B".
+2. "Mix of N" when N is 3 or more.
+3. "+1 star" when the chain earns a chain star (8 or more tiles, standard game only).
+4. "Free booster" when it earns a chain free booster (16 or more tiles, standard game only).
+5. The score counts up by the points, bonus included.
+
+Rules for the reward:
+
+- It is part of the move's animation (D-35). It never holds input longer than the move's own animation and it is never a separate screen.
+- It plays no sound. The commit click (D-36) is the only sound.
+- It changes nothing in the rules. It follows the move result (TH12), which reports the step, the variety, the bonus and what was earned.
+- The clear notice of D-38 and D-45 stays as it is. It shows only for cleared values and D-45 stars. If one move has both a clear notice and a reward, the player sees both. Which shows first is a design system choice.
+- A chain of 2 or 3 tiles shows no word, no bonus and no extra moment, as in version 1.
+- In a challenge the words, the bonus points and Mix of N show. The star and free booster marks and moments do not, because those do not exist there.
+
+Worked examples, on a board where each chain can be dragged:
+
+| # | The player drags | The player sees while dragging | And after the lift |
+|---|---|---|---|
+| DR1 | 2, 2, 4 | the preview 8. Nothing else. | Nothing extra. Points 8. |
+| DR2 | 2, 2, 4, 8 | At the 4th tile: the cue, "Nice +2" and "Mix of 3". The preview shows 16. | "Nice +2", "Mix of 3". Points 18. |
+| DR3 | 2, 2, 4, 8, 16 | "Nice +6" and "Mix of 4" (sum 32, share 10 + 8 = 18 percent, 576 + 50 = 626, divided by 100 is 6). The preview shows 32. | "Nice +6", "Mix of 4". Points 38. |
+| DR4 | DR3, then back onto the 8 | Back to the DR2 view: "Nice +2", "Mix of 3". Back onto the 4: no word and no Mix, just the preview 8. | n/a |
+| DR5 | eight 4s (CB5) | At the 8th tile: the cue, "Great +5" and the star mark. | "Great +5", "+1 star". Points 37. |
+| DR6 | eight 4s then eight 8s (CB7) | At the 16th tile: "Amazing +22", the star mark and the free booster mark. | "Amazing +22", "+1 star", "Free booster". Points 118. |
+| DR7 | CB8, 20 tiles | At the 20th tile: "Incredible +220,496,237B", "Mix of 4" and both marks. | The same, with the strongest moment so far. Points 869,014,584B. |
+| DR8 | CB5 in a challenge | "Great +5". No star mark. | "Great +5". No star. Points 37. |
+
+### 11.8 Chain stars and the free booster use from chains (D-50)
+
+Bart's request: a chain of 8 or more tiles earns a star, and a chain of 16 or more also earns a free use of a booster (his choice of "at 8 and 16"). The DM's first idea was kept, with one added rule that stops a farm (Undo, below).
+
+**D-50. Earning.**
+
+- A committed chain of 8 or more tiles earns 1 chain star. It is always one star, whatever the length: 8 tiles, 12 tiles and 40 tiles earn 1 each.
+- A committed chain of 16 or more tiles also earns 1 chain free booster use. It also earns its chain star, so it is 1 star and 1 free booster.
+- It is worked out at step 7 of section 8, with the other records, so the move check right after already counts it.
+- Only a committed chain in the standard game earns them. Hammer, Swap, Shuffle and Double do not. The starting board and loading a saved run do not. Undo never earns anything. Challenges have no stars and no free boosters (D-53).
+
+**D-50. The totals.**
+
+- D-45 stars: the stars of section 11.5, worked out from the run highest tile, never saved.
+- Chain stars C: counted over the run and saved with it.
+- Stars S = D-45 stars + C. The HUD shows S. Hammer and Undo still can never earn a D-45 star twice.
+- Chain free boosters F: counted over the run and saved with it.
+- Free boosters earned E = S divided by 3 rounded down, plus F.
+- Free boosters used U: as today (D-46), saved with the run.
+- Free boosters held = E minus U. It is never below zero (every rule below keeps U at or below E).
+
+So a chain star counts toward the "every 3 stars" free boosters like any other star, and a 16 tile chain adds one free booster on top of that. A 16 tile chain can therefore earn 2 free boosters in one move, when its star is the third of a group.
+
+**D-50. The cap.** C is at most CHAIN_STARS_MAX (1,000,000, section 18). At the cap a chain earns no star and no free booster. This takes about a year of nonstop long chains, so it exists only to bound a tampered save.
+
+**D-50. Undo.** Undo must never farm stars or free boosters, so it takes back what the chain it undoes earned.
+
+1. The Undo snapshot also holds what its chain earned: whether it earned a chain star (0 or 1), and whether it earned a chain free booster (0 or 1).
+2. Is Undo free? Let r be how far E falls when the undone chain's earnings are taken back in step 4: E before the Undo minus E after step 4. Undo uses a held free booster only when at least 1 would still be held after r are taken away (held minus r is 1 or more). Otherwise Undo is charged its cost as normal. This stops "make a 16 tile chain, use its free booster on an Undo, make the chain again" from re-rolling the new tiles for nothing. D-28 still applies: the score minus the chain's points must cover the cost.
+3. The board and score are restored as in 13.7.
+4. C goes down by the chain star the undone chain earned and F by its chain free booster. The D-45 stars do not change, because the run highest tile never goes down (D-41).
+5. U becomes the smaller of U (after Undo's own use, if it used one) and the new E. So the held count can only go down, never up, and never below zero. A free booster that was already spent stays spent: it is not given back, and when the undone chain gave it, the loss shows up as a smaller held count, not a negative one.
+6. Making the same chain again earns the star and the free booster again. Undo and redo therefore leave the stars and the free boosters exactly as they were before the undone chain, minus nothing but Undo's own cost. They can never be farmed.
+
+Worked examples. D is the D-45 stars, C and F the chain counts, U the used count. S = D + C, E = (S divided by 3, rounded down) + F, held = E minus U.
+
+| # | Situation | Result |
+|---|---|---|
+| CS1 | D 0, C 0, F 0, U 0. A chain of 7 tiles. | Nothing earned. S 0. |
+| CS2 | Same start. A chain of 8 tiles. | C 1, S 1, E 0, held 0. The move result reports 1 chain star. |
+| CS3 | Same start. A chain of 12 tiles. | C 1, not 2. |
+| CS4 | Same start. A chain of 16 tiles (CB7). | C 1, F 1, S 1, E 0 + 1 = 1, held 1. Every booster reads Free. |
+| CS5 | Same start. A chain of 15, then a chain of 40 tiles. | The 15 tile chain: C 1. The 40 tile chain: C 2, F 1 (not 2). S 2, E 1, held 1. |
+| CS6 | D 2 (run highest tile 4096), C 0, F 0, U 0. A chain of 8 tiles. | C 1, S 3, E 1, held 1. The chain star is the third star, so it earns a free booster. |
+| CS7 | D 2, C 0, F 0, U 0. A chain of 16 tiles. | C 1, F 1, S 3, E 1 + 1 = 2, held 2. |
+| CS8 | CS6, then Undo. The chain earned 1 star and no free booster. | E would fall from 1 to 0, so r is 1 and held minus r is 0: Undo is not free and is charged. After: C 0, S 2, E 0, U 0, held 0. Making the chain again: C 1, held 1. Repeating undo and redo 20 times ends with C 1, held 1 each time. |
+| CS9 | CS7, then Hammer (free, so U 1, held 1), then Undo. | The Hammer is undone with the board. r is 2 (E falls from 2 to 0). Held 1 minus 2 is below 1, so Undo is charged. After: C 0, F 0, S 2, E 0. U becomes the smaller of 1 and 0, which is 0. Held 0. Nothing is given back, and held never went above 1 or below 0. |
+| CS10 | D 3 (E 1 from the stars), C 0, F 0, U 0, so 1 held from before. A chain of 8 tiles. | C 1, S 4, E 1 (4 divided by 3 is 1). The chain earned no free booster, so r would be 0. Held 1. Undo is then free: held minus r is 1. After: U 1, C 0, S 3, E 1, held 0. |
+| CS11 | D 2, C 3 (S 5, E 1), F 0, U 1 (so held 0). A chain of 8 tiles. | C 4, S 6, E 2, held 1. Undo: E falls from 2 to 1, r is 1, held minus r is 0, so Undo is charged. After: C 3, S 5, E 1, U 1, held 0. |
+| CS12 | The last chain had 3 tiles. | It earned nothing, so Undo takes back nothing (r is 0) and works as before D-50. |
+
+**What the player sees.** The HUD shows S and the free boosters held, as before (D-46). A chain star and free booster moment are part of the reward (D-49). The HUD star count drops when Undo takes a chain star back. No notice is shown for that.
+
+### 11.9 High score list (D-51)
+
+Bart's request: the player has a high score list. The DM read it as the best runs of the standard game on this phone, fully offline. The no network rule stands: nothing is sent anywhere.
+
+**D-51. What the list holds.** The 10 best runs of the standard game that ended on this phone (HIGH_SCORE_ROWS, section 18). Each row holds:
+
+- the score: the run's peak score (below), as an exact number;
+- the run's highest tile (D-41), as an exponent;
+- the date the run ended, as the phone's local date, stored as year, month and day.
+
+The list screen shows the rank (1 to 10), the score in the score format (D-32), the highest tile as a tile label (D-31) and the date in the phone's own short date format. A row with no tile and no date (the seeded row below) shows a dash in both places.
+
+**The peak score.** Best Score updates live (D-16), so a run's entry must be the highest score the run reached, not what was left after boosters. Every run therefore keeps a peak score:
+
+- It starts at 0 when the run starts.
+- At step 7 of section 8 and after every booster, it becomes the larger of itself and the score. (After a booster the score only goes down, so this changes nothing there; the rule is the same for every move and keeps one definition.)
+- It is saved with the run (section 15.1) and restored on resume.
+- It is the same moment D-16 uses for Best Score, so Best Score is never lower than any peak score.
+
+**When a run enters the list.**
+
+- When the run ends: the player chose End run in the no moves offer, or nothing was usable (12.3).
+- When the run is given up with New game in Pause, after the player confirms (D-34, 15.2). The discarded run counts like any other.
+- Not when the player taps Home in Pause (D-56). That run is still in progress.
+- Not when a damaged save is discarded at launch (15.1). That run is lost with its file.
+- Not for a challenge, ever (D-53).
+
+The run enters if its peak score is at least 1 and either the list holds fewer than 10 rows, or the peak score is higher than the score of the 10th row. An equal score does not push out the 10th row. When the 11th row would appear, the lowest row drops off the list for good.
+
+**Order and ties.** Rows are sorted by score, highest first. When two rows have the same score, the one that reached it first stays higher. The new run goes below any row with an equal score.
+
+**Order of writing.** The saved run is deleted first, then the list is written. A kill in between loses that one entry and never makes a duplicate (a run that is still saved could otherwise end a second time).
+
+**The seeded row (version 1 players).** A version 1 profile has only Best Score and Best Tile, which may come from different runs, so no tile or date can be known. When a profile has no list and Best Score is above 0, the list starts with one seeded row: the score is the Best Score, the tile and date are empty and shown as dashes. A profile with Best Score 0 starts with an empty list. Best Tile is not used for the row.
+
+A run whose peak score equals the seeded row's score exactly replaces that row. It is almost certainly the run that set the record, and its own row has the tile and the date. A run with a higher peak enters above it as usual. A run with a lower peak enters below it or not at all, by the rule above.
+
+**How the list and Best Score agree.**
+
+- Best Score is at least the top row's score, always. Both come from the same peaks.
+- While a standard run is in progress or saved, the list screen shows it as one extra row marked "Now playing", at the place its peak score would rank, with its peak score and its run highest tile and no date. It is not stored. The screen shows the 10 best of the stored rows and this live row together. A live row that would rank below the 10th place is not shown.
+- With the live row, the top row of the screen equals Best Score whenever a run set it.
+- The one case where they can differ is a run lost with a damaged save (15.1): its peak is in Best Score but never reached the list.
+
+**The end of run screen** (12.3) shows the run's place when it entered the list: "High score #n", with n from 1 to 10. It shows nothing about the list when the run did not enter. It does not replace the New best badge: a run that sets a new Best Score shows both, as #1.
+
+**Where it is reached.** From the splash only (D-56). It is read only. It changes nothing.
+
+**Challenges never touch the list or the records.**
+
+Worked examples. A list of 10 rows: 90,000, 80,000, 70,000, 60,000, 50,000, 40,000, 30,000, 20,000, 10,000, 5,000.
+
+| # | Situation | Result |
+|---|---|---|
+| HS1 | First run ever ends with a peak score of 5,000 (empty list, Best Score was 0). | The list holds one row, 5,000. The end of run screen says "High score #1". |
+| HS2 | A run ends with a peak of 5,000. | Equal to the 10th row, so it does not enter. No place on the end of run screen. |
+| HS3 | A run ends with a peak of 5,001. | It enters at 10th place. The old 5,000 row drops off. "High score #10". |
+| HS4 | A run ends with a peak of 25,000. | It enters at 8th place, between 30,000 and 20,000. The 20,000, 10,000 rows move down one place and the old 5,000 row drops off. "High score #8". |
+| HS5 | A run reached 12,000, spent on boosters down to 3,000, and the player chose New game and confirmed. | Its entry is 12,000, with the highest tile the run ever reached (D-41). |
+| HS6 | The list holds a 20,000 row from an earlier run. A new run ends with a peak of 20,000, the list has room. | The new row goes below the old one. |
+| HS7 | Bart's version 1 profile: Best Score 9,221,253,119,629,040,934, Best Tile 2^56, saved run with the same score. First start of version 2. | The list has one seeded row: 9,221,253,119B, dashes for tile and date. The list screen also shows the saved run as "Now playing" with the same peak score, which has the same score and, as ties go to the older row, ranks just below the seeded row. |
+| HS8 | HS7, then that run ends with a peak score of exactly 9,221,253,119,629,040,934. | It replaces the seeded row: the row now shows the run's highest tile and the end date. One row, not two. |
+| HS9 | HS7, but the run reaches a peak of 10^19 before it ends. | A new row 10^19 above the seeded row. Two rows. |
+| HS10 | The player is mid run with a peak of 25,000 and opens High scores from the splash (via Home, D-56). | The list shows 10 rows: the 25,000 "Now playing" at 8th place, and the stored rows below it with the old 10th row, 5,000, pushed off the screen. Nothing was stored. |
+| HS11 | A new run is abandoned with New game right away, peak score 0. | Not entered. |
+| HS12 | Best Score is 50,000 and the top row is 50,000. The run in progress reaches 60,000. | Best Score 60,000. The list screen shows 60,000 "Now playing" on top. They agree. |
+
 ## 12. Game over
 
 ### 12.1 What counts as a valid move (D-15)
@@ -792,6 +1093,7 @@ Reasoning: these are the two rescues that always produce a valid move without th
 - The saved run is deleted. Best Score and Best Tile are already up to date and stay saved.
 - The end of run screen shows the final score, Best Score, Best Tile, this run's highest tile (D-41), New game and a button that goes to the splash (D-47). It replaces the old Main menu button; the suggested label is "Home" (the wording is DESIGN_SYSTEM.md's). New game starts a new run at once, with no confirmation, because no run is in progress any more.
 - It also shows the New best badge when this run set a new Best Score: the Best Score now is higher than the Best Score when this run began. The run saves that starting value (section 15.1), so closing and reopening the app mid run does not lose the badge. A run whose score only equalled the old record gets no badge.
+- Version 2: the run is entered in the high score list if it qualifies (section 11.9, D-51), after its saved file is deleted. The end of run screen then shows "High score #n" with the run's place. It shows nothing about the list when the run did not enter. This also applies when the run is given up with New game (15.2), which has no end of run screen.
 - Nothing more can be done with that run.
 
 ### 12.4 Worked examples
@@ -951,19 +1253,20 @@ Worked examples:
 
 ### 13.7 Undo (D-27, D-28, D-29)
 
-Snapshot: every committed chain stores the board from just before it and its points (step 1 of section 8). There is only ever one snapshot.
+Snapshot: every committed chain stores the board from just before it, its points (the sum plus the chain bonus, D-48) and what it earned: a chain star and a chain free booster, each 0 or 1 (D-50). This is step 1 of section 8. There is only ever one snapshot.
 
 Undo is usable when both hold:
 
 - a snapshot exists, and
-- score minus the snapshot's points is at least the Undo cost (B / 2, from the current board, or 0 while a free booster is held, D-46).
+- score minus the snapshot's points is at least the Undo cost (B / 2, from the current board, or 0 while a free booster is held, D-46, that this Undo would not take back, 11.8).
 
 Effect, in order:
 
 1. The board becomes the snapshot board exactly.
 2. The score becomes: score minus the snapshot's points minus the Undo cost.
 3. The snapshot is cleared, so Undo is disabled until the next committed chain.
-4. Records (they never go down), save and move check, as steps 7 to 9 of section 8. The move check always finds a move, because the chain that was undone was one.
+4. Version 2 (D-50): the chain star and chain free booster that the undone chain earned are taken back, and the free boosters used are lowered if they would pass the free boosters earned. Undo's own charge also depends on this: it is charged as normal, not free, when every free booster held would be taken back by this very Undo (11.8). That decision is made before step 2.
+5. Records (they never go down), save and move check, as steps 7 to 9 of section 8. The move check always finds a move, because the chain that was undone was one.
 
 Further rules:
 
@@ -989,7 +1292,7 @@ Worked examples:
 | U2 | As U1, then Hammer (512). Score 520. | Yes: 520 minus 32 is 488 | Board from before the chain, so the hammered tile is back too. Score 232 (1,000 minus 512 minus 256). |
 | U3 | Right after U1. | No: no snapshot | Disabled until the next chain. |
 | U4 | Start of a run. | No: no snapshot | Disabled. |
-| U5 | Score 30. Chain 2, 2, 4, 8, 16, 32, 32 gives +96 and makes a 64. Score 126. H = 64, so B = 128 and the Undo cost is 64. | No: 126 minus 96 is 30, below 64 | Disabled, although the score shown (126) is above 64. Using it would have left minus 34. |
+| U5 | Score 30. Chain 2, 2, 4, 8, 16, 32, 32 (7 tiles, sum 96, 5 different values, bonus 19) gives +115 and makes a 64. Score 145. H = 64, so B = 128 and the Undo cost is 64. | No: 145 minus 115 is 30, below 64 | Disabled, although the score shown (145) is above 64. Using it would have left minus 34. (Version 2: before the chain bonus this was +96 and a score of 126.) |
 | U6 | Score 20,000, two 1024s, H = 1024. Chain 1024, 1024 (+2,048) makes 2048. Score 22,048. | Yes. Cost from the current board: B = 2048, Undo cost 1,024 | Board back with two 1024s. Score 18,976. Best Tile stays 2048. |
 | U7 | Score 5,000, H = 1024. Chain (+40), then Shuffle (1,024). Score 4,016. | Yes: 4,016 minus 40 is 3,976, at least 512 | Board from before the chain, unshuffled. Score 3,464. The Shuffle cost stays spent. |
 
@@ -1016,7 +1319,7 @@ Bart's request (2026-10-13): every 3 stars give one free booster. The player's n
 
 **Earning and holding.**
 
-- Free boosters earned = stars (D-45) divided by 3, rounded down. The 3 is STARS_PER_FREE_BOOSTER (section 18). The first comes at 3 stars (run highest tile 8K), then 6 (64K), 9 (512K), and so on.
+- Free boosters earned = stars divided by 3, rounded down, plus the chain free boosters (D-50). Stars are the D-45 stars plus the chain stars (11.8). The 3 is STARS_PER_FREE_BOOSTER (section 18). With no chain stars, the first comes at 3 stars (run highest tile 8K), then 6 (64K), 9 (512K), and so on. A chain of 16 or more tiles adds one more, separate from the groups of 3. The rest of this section, its tables and its examples assume 0 chain stars and 0 chain free boosters, unless an example says otherwise.
 - Free boosters held = earned minus used. "Used" counts the free boosters spent this run. It only ever goes up, and the run saves it.
 - There is no cap. Any number can be held.
 - A free booster is earned at step 7 of section 8, in the move that earns the third star (or sixth, and so on). The move check right after already counts it. So a chain that earns a free booster and leaves no valid move opens the offer with every booster free.
@@ -1043,7 +1346,8 @@ Reasoning: Bart's own words are "the player's next booster costs nothing", and t
 **Undo.**
 
 - A free booster used on any booster stays used, Undo included. Undo never gives one back, just as "the Undo cost stays spent" (D-27).
-- Undoing the chain that earned a free booster does not take it back, because the stars stay (D-45). If that Undo is the next booster, it is the Undo that uses the free booster (FB6).
+- Undoing a chain that earned a free booster through a D-45 star does not take it back, because the D-45 stars stay (D-45). If that Undo is the next booster, it is the Undo that uses the free booster (FB6).
+- Version 2 (D-50): undoing a chain that earned a chain star or a chain free booster does take those back, so they cannot be earned twice. The held count can only go down because of this, never up and never below zero, and an Undo that would take back every free booster held is charged as normal. The full rule and examples are in 11.8 (CS6 to CS12).
 - The count of free boosters used is not part of the Undo snapshot.
 
 **The out of moves offer (D-19, D-42).**
@@ -1063,7 +1367,7 @@ Reasoning: Bart's own words are "the player's next booster costs nothing", and t
 
 **Score and records.** A free booster charges 0, so the score does not change, and it adds no points (D-18). Best Score is never changed by it. Best Tile and the run highest tile follow the booster's own effect exactly as when paid: a free Double on the highest tile raises them (FB10).
 
-**Saving.** The run file keeps one more number: the free boosters used this run, a whole number from 0 up to the free boosters earned. Stars, free boosters earned and free boosters held are worked out from it and the run highest tile on load (section 15.1). Reopening a run therefore shows the same stars and the same free boosters.
+**Saving.** The run file keeps one more number: the free boosters used this run, a whole number from 0 up to the free boosters earned. Version 2 also saves the chain stars and chain free boosters (D-57). Stars, free boosters earned and free boosters held are worked out from these and the run highest tile on load (section 15.1). Reopening a run therefore shows the same stars and the same free boosters.
 
 **Balance.** A free booster is worth one booster's cost at the moment it is used. The costs and typical scores come from sections 13.2 and 17.
 
@@ -1085,6 +1389,7 @@ What that means:
 - Between two free boosters H grows eightfold, which takes about 570 moves (about 190 per doubling) and earns about 128 times H in points (18.3 x 8H minus 18.3 x H). A free booster used at the price it had when earned is then a small share of that income: about 0.4 percent as Undo, 0.8 percent as Hammer, Swap or Shuffle, and 1.6 percent as Double. It is a real reward but does not change the economy.
 - Its biggest value is as a sure rescue: while one is held, the run cannot end at once, whatever the score.
 - It cannot pay for itself. A free Double on the highest tile adds at most one star, and a free booster needs three.
+- Chain stars (version 2) change how often a free booster comes. Section 17 works through it.
 - With one per 2 stars, the first would come at 4K. H would grow fourfold between two of them, about 55 times H of income, so each would be about 0.9 to 3.6 percent of it. Either rate is safe for the economy. The difference is only how often the reward comes, so Bart's choice of 3 stands: it keeps a free booster a rarer event, and a player who reaches 8K gets the first one.
 
 **Worked examples.** The default setup notes in section 19 apply: the run highest tile equals the board's highest tile unless stated.
@@ -1265,11 +1570,13 @@ Reasoning:
 
 | Data | Kept | Contents |
 |---|---|---|
-| Current run | Until the run ends or a new game replaces it | The 40 tile values, the score, the run highest tile (D-41), the free boosters used this run (D-46), the Best Score when this run began (for the New best badge, 12.3), and the Undo snapshot (40 values and the chain's points) or none. Stars and free boosters held are not saved: they are worked out from the run highest tile and the free boosters used. |
+| Current run | Until the run ends or a new game replaces it | The 40 tile values, the score, the run highest tile (D-41), the free boosters used this run (D-46), the Best Score when this run began (for the New best badge, 12.3), and the Undo snapshot (40 values and the chain's points) or none. Version 2 adds: the chain stars, the chain free boosters (D-50), the peak score (11.9), and in the snapshot what its chain earned (a chain star and a chain free booster, each 0 or 1). Stars and free boosters held are not saved: they are worked out from the run highest tile, the chain stars, the chain free boosters and the free boosters used. |
 | Settings | Always | Sound on or off (default on), selected skin (default: the approved direction) |
 | Records | Always | Best Score, Best Tile |
+| High score list (version 2) | Always | Up to 10 rows, each with a score, a highest tile exponent (0 for the seeded row) and an end date (empty for the seeded row), in rank order (D-51) |
+| Challenges beaten (version 2) | Always | Which of the 30 challenges are beaten, as a list of numbers from 1 to 30 (D-55). Nothing else about challenges is saved: no attempt, no best score, no tries. |
 
-Not saved: a drag in progress, targeting mode and a Swap selection, the no moves offer (worked out again on load), the random generator state (9.5) and animations.
+Not saved: a drag in progress, targeting mode and a Swap selection, the no moves offer (worked out again on load), the random generator state (9.5), animations, and any challenge attempt (its board, moves left, queue positions and score: leaving or closing the app drops it, D-53).
 
 When the run is saved:
 
@@ -1284,6 +1591,28 @@ On load: the saved run is read and checked at every launch, before the splash sh
 What a valid saved run looks like, for the save code's validation: exactly 40 values, each a power of two from 2 to 2^65535 (exponents 1 to MAX_EXPONENT); a score of 0 or more and below 2^65600 (MAX_SCORE_BITS); a run highest tile that is a power of two and at least the highest value on the saved board and on the snapshot board; free boosters used, a whole number from 0 up to the free boosters earned from that run highest tile (D-46); a Best Score when the run began of 0 or more and below 2^65600 (not checked against the records, which live in another file); an Undo snapshot that is either none or 40 values of the same kind plus points of 4 or more and below 2^65600. A run saved before D-46 existed has no count of free boosters used: it loads as 0 used, so its stars and free boosters appear on load, with no notice. A run saved before the starting Best Score existed takes the Best Score loaded with it instead. Its New best badge then shows only if the run beats the record again after reopening, which is the old behaviour. Best Score is 0 or more and below 2^65600. Best Tile is 0 or a power of two up to 2^65535.
 
 **Unlimited numbers (2026-10-21).** The save format does not change: it already stores tiles as exponents and scores and points as digit strings (docs/ARCHITECTURE.md sections 10 and 17). Only the accepted ranges widen, from 2^62 to 2^65535 for tiles and from 64 bit numbers to below 2^65600 (at most 19,748 digits) for the score, points and Best Score. Every save written by an earlier build lies inside the new ranges, so it loads unchanged and gives the same game. That includes Bart's phone save of 2026-10-21 (score 9,221,253,119,629,040,934, run highest tile 2^56): it loads exactly as saved, and its chains now commit (AT-159). A save with a tile above 2^65535, or a score, points or Best Score of 2^65600 or more, is refused like any other broken save (AT-169).
+
+**D-57. Saving for version 2 (2026-12-05).** The new fields are written at the same moments as the rest of their file: the run fields with every move (D-33), the high score list when a run enters it (11.9), and the beaten challenges at once when a challenge is won, before the win screen shows. Every field has a check. A hand edited file must never give the player a list or progress that the rules could not produce, and must never crash.
+
+Run file checks, added to the list above:
+
+- Chain stars: a whole number from 0 to CHAIN_STARS_MAX (1,000,000).
+- Chain free boosters: a whole number from 0 up to the chain stars. Every chain free booster came with a chain star.
+- Free boosters used: a whole number from 0 up to the free boosters earned, which are now (D-45 stars + chain stars) divided by 3, rounded down, plus the chain free boosters (D-50). This replaces the D-46 limit.
+- Peak score: an exact whole number, at least the score and below 2^65600.
+- Snapshot, when there is one, also holds a chain star grant and a chain free booster grant, each 0 or 1. A free booster grant of 1 needs a star grant of 1. A star grant of 1 needs at most the chain stars saved and snapshot points of at least 19 (the smallest 8 tile chain: eight 2s, sum 16, bonus 3). A free booster grant of 1 needs at most the chain free boosters saved and points of at least 39 (sixteen 2s, sum 32, bonus 7). With no snapshot there are no grants.
+
+Profile checks:
+
+- High score list: at most 10 rows. Each row has a score that is a whole number from 1 up to Best Score and below 2^65600, a tile that is 0 or an exponent from 1 up to the Best Tile exponent (65535 at most), and a date that is empty or a real calendar date (year 2000 to 9999, a real month and day, leap years counted). A row has a tile if and only if it has a date. At most one row has neither (the seeded row). Rows are sorted by score, highest first. A list that fails any of this is dropped whole and rebuilt as for a version 1 profile, from Best Score. Settings and records are kept, and the player is not told.
+- Challenges beaten: a list of whole numbers from 1 to 30 with no repeats, and every beaten stop has at most 3 unbeaten stops before it (the open rule of D-55, so no unreachable progress). A list that fails is dropped whole: nothing is beaten. Settings, records and the high score list are kept.
+
+Saves from before version 2 (Bart's included) load unchanged:
+
+- A run with none of the new fields loads with chain stars 0, chain free boosters 0, a peak score equal to its score, and no grants on its snapshot. Its old snapshot points are plain sums and Undo takes them off as before. Everything else is as saved. Bart's run on 2026-10-21 (score 9,221,253,119,629,040,934, run highest tile 2^56) loads with the same board, score, records and settings, 46 D-45 stars and the same free boosters held, and no chain stars.
+- A profile with no list gets the seeded row from its Best Score (11.9), or an empty list when Best Score is 0. A profile with no beaten list has nothing beaten.
+- The records step on load takes the larger of Best Score and the run's peak score (it was the score before). For a version 1 run the two are the same.
+- The peak score and the other new fields of a hand edited run are trusted only as far as the checks above go, like the score itself.
 
 Which copy loads (SEC-02, approved by Bart: "at worst you lose one move"). The save code keeps up to three copies of the run (docs/ARCHITECTURE.md section 10): the main file; a temp file, written just before it replaces the main file; and the last good copy (.bak), the save before the current one. At launch they are tried in this order, and the first that passes every check above is the run:
 
@@ -1302,7 +1631,7 @@ A copy that fails the checks is deleted. Only when none of the three passes is t
 
 ### 15.2 New game during a run (D-34)
 
-Starting a new game while a run is in progress asks the player to confirm. On confirm, the saved run is discarded and a new run starts. The discarded run's score already counted toward Best Score (D-16).
+Starting a new game while a run is in progress asks the player to confirm. On confirm, the saved run is discarded and a new run starts. The discarded run's score already counted toward Best Score (D-16). Version 2: the discarded run is also entered in the high score list if it qualifies (11.9, D-51): its saved file is deleted, then the list is written.
 
 New game during a run is offered only in Pause. The splash has no New game: its PLAY always continues a saved run (D-47). New game on the end of run screen needs no confirmation, because the run has already ended.
 
@@ -1316,10 +1645,13 @@ Bart's decision (2026-10-14): a splash screen replaces the main menu. It shows e
 
 **D-47. The splash screen.**
 
+**Version 2 (2026-12-05, D-56) changes the buttons.** Wherever this section says three buttons, read five, in this order: PLAY, CHALLENGES, HIGH SCORES, INFO, ABOUT (shown as "Play", "Challenges", "High scores", "Info" and "About", the casing in each skin following DESIGN_SYSTEM.md). CHALLENGES opens the map (22.4) and HIGH SCORES opens the list (11.9), each over the splash, and back returns to the splash. Neither changes the saved run, the records or the settings. The splash can now also be reached from Pause with Home (22.5). The rest of this section stands. Where the five buttons and the coffee button sit on the smallest phone is a design system choice (the splash must still fit without scrolling, AT-155).
+
 When it shows:
 
 - At every launch of the app: first launch, and every later launch, whether or not a run is saved. A launch is any time the app starts fresh: after the player closed it, swiped it away from recent apps, after the system ended it in the background, or after the phone restarted.
 - When the player taps the end of run screen's button for it (12.3, suggested label "Home").
+- When the player taps Home in Pause during a standard run (2026-12-05, D-56, section 22.5). The run stays saved and in progress, and PLAY continues it exactly as after a launch.
 - Not when the player comes back to the app while it is still running in the background (for example the home button, then back to the app). The player returns to the screen they left, as now: a drag or targeting in progress was cancelled when the app lost focus (6.5, 13.1), and nothing else changes. If the system ended the app in the meantime, that is a launch, and the splash shows.
 - It never shows on its own during play, and it has no timer. It stays until the player taps something.
 
@@ -1327,7 +1659,7 @@ What it holds:
 
 - The Settings gear, as on the main menu. Settings opens over the splash and closes back to it. Its About row still opens About (About stays reachable from Settings too).
 - Best Score and Best Tile, as on the main menu (records format, D-32). They are the records after the launch check of 15.1.
-- Three buttons, in this order: PLAY, INFO, ABOUT (Bart's names; the casing in each skin follows DESIGN_SYSTEM.md).
+- Five buttons, in this order: PLAY, CHALLENGES, HIGH SCORES, INFO, ABOUT (Bart's names for PLAY, INFO and ABOUT; the casing in each skin follows DESIGN_SYSTEM.md). Version 2 added CHALLENGES and HIGH SCORES (D-56).
 - Below them, at the bottom, a small "Buy me a coffee" button (Bart, 2026-10-17, section 15.5).
 - Nothing else. No New game, no Continue, and nothing about the saved run. PLAY reads the same with or without a saved run.
 
@@ -1338,6 +1670,8 @@ What each button does:
 | PLAY | Opens the play screen with the saved run exactly as saved (15.1). The move check runs, so the no moves offer opens if the board has no move (GO7). No confirmation. | Starts a new run (D-14) and opens the play screen. No confirmation. |
 | INFO | Opens the INFO guide (D-44, section 21) over the splash. Back or its close control returns to the splash. | Same. |
 | ABOUT | Opens the About screen (DESIGN_SYSTEM.md 7.10 and 7.13) over the splash. Back or its close control returns to the splash. A license view inside About closes back to About first, as now. | Same. |
+| CHALLENGES (2026-12-05) | Opens the challenges map (22.4) over the splash. The saved run is not touched and not loaded by this. Back returns to the splash. | Same. |
+| HIGH SCORES (2026-12-05) | Opens the high score list (11.9) over the splash, with the saved run as the "Now playing" row. Back returns to the splash. | The list without a live row. |
 | Buy me a coffee | Opens the Buy Me a Coffee page in the phone's browser (section 15.5). The splash stays as it was. | Same. |
 
 Android back:
@@ -1383,14 +1717,14 @@ Bart's decision (2026-10-21): the same button on the play screen too, placed so 
 
 Where it is:
 
-- On the splash, at the bottom, below PLAY, INFO and ABOUT (D-47).
+- On the splash, at the bottom, below its buttons (D-47, D-56).
 - In About, as a support block: first this text, exactly as Bart chose it, then the same button:
   "SumUp is free, with no ads and no tracking, and it always will be. If you'd like to support more games like it, you can buy me a coffee. Never expected, always appreciated."
 - The button reads "Buy me a coffee" in both places. The casing in each skin follows DESIGN_SYSTEM.md, like every other label.
 - The support block never pushes the attribution "Copyright 2026 Play, Inc." out of About's first screenful.
 - On the play screen (2026-10-21), by the rules below.
 - In the Pause panel (2026-10-21), as one quiet row reading "Buy me a coffee". While Pause is open the play screen button stays hidden, so only one shows at a time.
-- Nowhere else: not on the out of moves offer, on the end of run screen, in Settings itself or in INFO.
+- Nowhere else: not on the out of moves offer, on the end of run screen, in Settings itself or in INFO. Version 2 (2026-12-05): also not on the challenges map, the high score list, the challenge play screen or the challenge win and lose screens. The challenge play screen needs its room for the Next tiles, the target and the moves left (22.2). A player in a challenge still reaches the button through the Pause row.
 - It is drawn in every skin, in that skin's style. Its layout and look are DESIGN_SYSTEM.md's (7.15 for the play screen).
 
 On the play screen:
@@ -1493,6 +1827,48 @@ Early in a run H is small, so each move earns more compared with H, and boosters
 
 Playtest check for Phase 4: note the score and H at a few points in a few runs. If score divided by H is far from these numbers, retune the cost values in section 18.
 
+### 17.1 Version 2: the chain bonus and chain stars (2026-12-05)
+
+The same kind of estimate as above, not playtest data (assumption A-2). It uses the length mix of the model (average 3.5 tiles) with a plausible spread, so the numbers can be checked and changed.
+
+**Income from the bonus (D-48).**
+
+Two players, each with a mix of chain lengths. The mixes are guesses (the least certain numbers in this document). Average length: casual 3.35 tiles, planner 3.9 tiles (the model's 3.5 sits between).
+
+| Chain length | Casual: share of moves | Casual: share of points | Planner: share of moves | Planner: share of points | Average bonus share of the class |
+|---|---|---|---|---|---|
+| 2 to 3 tiles | 69 percent | 51 percent | 55 percent | 35 percent | 0 |
+| 4 to 7 tiles | 29 percent | 43 percent | 38 percent | 49 percent | 12.4 percent (10 length, plus about 6 variety on the 40 percent of these chains that hold 3 or more values) |
+| 8 to 11 tiles | 1.6 percent | 4 percent | 5.5 percent | 13 percent | 21.6 percent (16 plus 8 variety on 70 percent) |
+| 12 or more tiles | 0.4 percent | 2 percent | 1.2 percent | 4 percent | 29.5 percent (21 plus 10 on 85 percent) |
+
+Casual: 0.43 x 12.4 + 0.04 x 21.6 + 0.02 x 29.5 = 5.3 + 0.9 + 0.6 = about 7, so the bonus adds **about 7 percent** to income. Planner: 0.49 x 12.4 + 0.13 x 21.6 + 0.04 x 29.5 = 6.1 + 2.8 + 1.2 = about 10, so **about 10 percent**. The most any chain can add is 50 percent, on a chain of 40 tiles holding 9 or more values, which no real board can build. A 20 tile chain holding 4 values adds 34 percent (CB8).
+
+**Do the booster prices still hold?** Yes. The typical score rises by the same share, and the prices are tied to H (D-20):
+
+| Player | Typical score vs section 17 | Hammer as a share of score (was 5.5 percent) | Hammer in moves of income (was about 10) |
+|---|---|---|---|
+| Casual | 107 percent | 5.1 percent | about 9.3 |
+| Plans for long chains | 110 percent | 5.0 percent | about 9.1 |
+
+Prices stay as they are. Bart's own real run was already about 7 times the model's score (section 17), so late prices were light before this change and are lighter now. Nothing is changed here; that is Bart's to look at after more play.
+
+**Income from chain stars and free boosters (D-50).** A free booster is worth about 10 moves of income as a Hammer, Swap or Shuffle (section 13.9).
+
+| Player | Chains of 8 or more tiles | Free boosters from chain stars (one per 3) | Chains of 16 or more | Value of both, as a share of income |
+|---|---|---|---|---|
+| Casual | 2 moves in 100 (1 in 50) | 1 per 150 moves: 10 / 150 = 7 percent | 1 move in 500 | about 9 percent in all (7 and 2) |
+| Plans for long chains | 6.7 moves in 100 (1 in 15) | 1 per 45 moves: 10 / 45 = 22 percent | 1 move in 120 | about 30 percent in all (22 and 8) |
+
+So for a casual player free boosters stay a small extra. For a player who builds long chains on purpose, free boosters become frequent: that is the reward Bart asked for ("when a player does well the system rewards him"), and it costs nothing for a player who does not play that way. Together with the bonus, the planner gains about 40 percent in income and booster value. It does not break the economy, because a free booster only saves a price (a few percent of a score), and it can only be earned by chains that take skill. But it is the first thing to check in playtest:
+
+- Count chains of 8 or more per 100 moves. If a good player makes more than 7, free boosters from chain stars are worth more than a fifth of income.
+- The three knobs, all in section 18, are STAR_CHAIN_LENGTH (8), STARS_PER_FREE_BOOSTER (3) and FREE_BOOSTER_CHAIN_LENGTH (16). Raising any of them makes free boosters rarer. They are Bart's choices (8 and 16), so I changed none.
+
+**Undo and the new rewards.** Section 11.8 stops farming. With Undo costing half of B plus the chain's points, replaying a chain for a better spawn costs about 5 moves of income each time, as before.
+
+**Challenges** have no boosters and no stars, so none of this applies there. Their points use the same bonus (D-53).
+
 ## 18. Tunable values
 
 Developers read every constant from this table. Bart can rebalance by changing values here. Keep every cost a power of two times B, so every cost stays a power of two and uses the tile label format.
@@ -1528,7 +1904,27 @@ Developers read every constant from this table. Bart can rebalance by changing v
 | MIN_LOWERCASE_LABEL_DIGIT_SHARE | 15 percent | Smallest digit height on a label with lowercase letters (1aa and after), as a share of the tile side, on every screen shape | 14.1 |
 | SCORE_MIN_CHARACTERS | 16 | Characters a score display must fit without clipping: 10 digits, 3 commas and a suffix of up to 3 letters (was 13 before 2026-10-21) | 14.2 |
 | SOUND_DEFAULT | On | Sound setting on first launch | 15.1, 16 |
-| STARS_PER_FREE_BOOSTER | 3 | Stars needed for each free booster | 13.9 |
+| STARS_PER_FREE_BOOSTER | 3 | Stars needed for each free booster (D-45 stars and chain stars count alike) | 13.9 |
+| CHAIN_BONUS_STEP_TILES | 4 | Tiles per step of the chain bonus: step = tiles divided by this, rounded down | 11.6 |
+| LENGTH_BONUS_PERCENT | steps 0 to 10: 0, 10, 16, 20, 23, 26, 28, 30, 32, 33, 35 | Length share of the bonus, in percent of the sum. A step above 10 uses the last value | 11.6 |
+| VARIETY_MIN_VALUES | 3 | Fewest different values that earn the variety share | 11.6 |
+| VARIETY_BONUS_PERCENT | values 3 to 9: 5, 8, 10, 12, 13, 14, 15 (9 or more: 15; below 3: 0) | Variety share of the bonus, in percent of the sum | 11.6 |
+| BONUS_ROUNDING | nearest, halves up | bonus = (sum x share + 50) divided by 100, whole number division | 11.6 |
+| STAR_CHAIN_LENGTH | 8 | Tiles a chain needs to earn a chain star (Bart, 2026-12-05) | 11.8 |
+| FREE_BOOSTER_CHAIN_LENGTH | 16 | Tiles a chain needs to also earn a chain free booster (Bart, 2026-12-05) | 11.8 |
+| CHAIN_STARS_MAX | 1,000,000 | Most chain stars a run can hold. Bounds a tampered save only | 11.8, 15.1 |
+| HIGH_SCORE_ROWS | 10 | Rows in the high score list | 11.9 |
+| HIGH_SCORE_MIN_SCORE | 1 | Lowest peak score that can enter the list | 11.9 |
+| CHALLENGE_COUNT | 30 | Challenges on the map (Bart): 10 of 3 moves, 10 of 5, 10 of 10 | 22 |
+| CHALLENGE_MOVES | 3, 5, 10 | The move limits a challenge may have | 22.1 |
+| CHALLENGE_COLUMNS | 5 | Columns of a challenge board (the same as BOARD_COLUMNS) | 22.1 |
+| CHALLENGE_ROWS | 5 or 6 for the 30 stops (4 to 8 allowed by the rules model) | Rows of a challenge board | 22.1, 22.3 |
+| NEXT_TILES_SHOWN | 3 | Next tiles shown above each column | 22.1 |
+| QUEUE_MIN_LENGTH, QUEUE_MAX_LENGTH | 6, 30 | Length of each column's queue in the 30 challenges | 22.1 |
+| MAP_OPEN_AHEAD | 3 | A stop is open when at most this many unbeaten stops come before it | 22.4 |
+| DATE_MIN_YEAR, DATE_MAX_YEAR | 2000, 9999 | Years a saved high score date may have | 15.1 |
+
+D-48 to D-57 add the constants from CHAIN_BONUS_STEP_TILES down. The tables LENGTH_BONUS_PERCENT and VARIETY_BONUS_PERCENT may be changed by Bart. Keep both non decreasing (a longer chain or more values never earns a smaller share), keep the length share at 0 below step 1, and keep the largest total share (length plus variety) at or below 50 percent. The ceiling reasoning of D-37 (no chain pays 2^65537 or more) relies on the bonus being at most half the sum. If the tables are raised past that, MAX_SCORE_BITS must be rechecked. The challenge criteria of section 22.3 (shares, thresholds) are tunable by the designer, not by developers.
 
 D-38 to D-43 add no new constants. Small tile clearing uses the window floor, which comes from SPAWN_TOP_MIN, SPAWN_TOP_DIVISOR and SPAWN_WINDOW_SIZE. Changing those moves the clear too. D-45 adds none either: the star count is how many times the window floor of the run highest tile has doubled above the floor of an empty board (2 with these values), so it moves with the same three constants. D-46 adds STARS_PER_FREE_BOOSTER.
 
@@ -1544,7 +1940,7 @@ Each test gives the setup, the action and the exact expected result. The Type sa
 - **Play**: QA walks it in the running game (editor or phone).
 - **Both**: a unit test for the rule, plus a QA check of what the player sees.
 
-"Scripted spawn" means the test replaces the random draws with listed values, in fill order (9.3). A test that says "seeds 1 to N" repeats with each seed. Unless a test says otherwise, there is no Undo snapshot, Best Score is 0, Best Tile is 0, and the run highest tile equals the setup board's highest tile. The stars follow from the run highest tile (D-45), and every free booster those stars have earned counts as already used, so none is held at the start (D-46). A test that holds free boosters says so.
+"Scripted spawn" means the test replaces the random draws with listed values, in fill order (9.3). A test that says "seeds 1 to N" repeats with each seed. Unless a test says otherwise, there is no Undo snapshot, Best Score is 0, Best Tile is 0, and the run highest tile equals the setup board's highest tile. The stars follow from the run highest tile (D-45), and every free booster those stars have earned counts as already used, so none is held at the start (D-46). A test that holds free boosters says so. Version 2 (2026-12-05): unless a test says otherwise, a run state also has 0 chain stars, 0 chain free boosters and a peak score equal to the score (D-50, 11.9), and a snapshot has no star or free booster grant. The points a chain scores are its sum plus the chain bonus (D-48). Tests written before version 2 were updated where a chain of 4 or more tiles changes their numbers (AT-17, AT-20, AT-25, AT-26, AT-79, AT-81, AT-100, AT-170).
 
 Some setups hold tiles below the window floor (for example Board D with a 4096 in it). Real play cannot reach such boards after D-38, but they isolate one rule. Small tile clearing only runs when a move raises the floor (D-38), so those tiles stay unless the test's own move raises it. Where a move does raise it, the expected result includes the clear. The hooks these tests need from the rules model are listed in section 20.
 
@@ -1634,17 +2030,17 @@ row 7:   8  32   8  32   8
 **AT-16. Other chain tiles are ignored.** Type: Both. Setup: Board P, chain (1,6), (2,6), (3,6), (2,5). Action: move onto (2,6). Expected: no change. Chain 2, 2, 4, 8. Preview 16.
 
 **AT-17. Lifting commits.** Type: Both. Setup: Board P, score 1,000. Action: drag (1,6), (2,6), (3,6), (2,5), lift. Expected:
-- Score 1,016. The result 16 lands on (2,5) and falls to (2,6).
+- Score 1,018 (sum 16 and chain bonus 2, D-48). The result 16 lands on (2,5) and falls to (2,6).
 - Column 2, rows 1 to 7: 2, 8, 2, 8, 2, 16, 32.
 - Cells (1,0), (2,0) and (3,0) hold new tiles from 2, 4, 8, 16.
-- The Undo snapshot is Board P with 16 points.
-- Undo is usable at cost 64, because 1,016 minus 16 is 1,000, which is at least 64 (D-28).
+- The Undo snapshot is Board P with 18 points (and no chain star, no chain free booster).
+- Undo is usable at cost 64, because 1,018 minus 18 is 1,000, which is at least 64 (D-28).
 
 **AT-18. Lifting off the board commits.** Type: Play. Setup: any board with two touching equal tiles. Action: drag across the pair, slide the finger off the board, lift. Expected: the chain commits.
 
 **AT-19. Leaving the board keeps the chain.** Type: Play. Setup: any board with three tiles x, x, 2x that touch in that order. Action: drag x, x; slide off the board; come back onto the 2x tile; lift. Expected: the chain stays at 2 tiles while off the board, the 2x tile joins on return, and the 3 tile chain commits.
 
-**AT-20. The path may cross itself.** Type: Both. Setup: Board A4, score 0. Action: drag (1,1), (2,2), (2,1), (1,2), lift. Expected: all four join (the moves (1,1) to (2,2) and (2,1) to (1,2) cross). Preview 16. Score 16. The 16 stays on (1,2), because the cell below it is still full.
+**AT-20. The path may cross itself.** Type: Both. Setup: Board A4, score 0. Action: drag (1,1), (2,2), (2,1), (1,2), lift. Expected: all four join (the moves (1,1) to (2,2) and (2,1) to (1,2) cross). Preview 16. Score 18 (sum 16 and chain bonus 2). The 16 stays on (1,2), because the cell below it is still full.
 
 **AT-21. Hit radius.** Type: Both. Setup: tile pitch 60 dp, so the radius is 25.2 dp. Action: place the finger 20 dp right of a center, then 27 dp left of it, then 18 dp right and 18 dp down of it, then on the corner shared by four cells. Expected: over the tile; not over; not over; over no tile. Play check: on Board A4, swipe diagonally from (1,1) to (2,2) at normal speed ten times. (2,1) and (1,2) never join.
 
@@ -1654,11 +2050,11 @@ row 7:   8  32   8  32   8
 
 **AT-24. A drag is cancelled by pause or focus loss.** Type: Play. Setup: a chain of 3 tiles in progress. Action: press the home button (or open pause), return. Expected: no chain in progress, board and score unchanged.
 
-**AT-25. A chain can use the whole board.** Type: Unit. Setup: Board A2, score 0. Action: commit the snake path row 0 left to right, row 1 right to left, and so on to row 7 right to left (40 tiles, ending at (0,7)). Expected: score 80. (0,7) = 64. The other 39 cells hold new tiles from 2, 4, 8, 16.
+**AT-25. A chain can use the whole board.** Type: Unit. Setup: Board A2, score 0. Action: commit the snake path row 0 left to right, row 1 right to left, and so on to row 7 right to left (40 tiles, ending at (0,7)). Expected: score 108 (sum 80 and chain bonus 28, CB10). (0,7) = 64. The other 39 cells hold new tiles from 2, 4, 8, 16. The move result reports 1 chain star and 1 chain free booster earned (D-50).
 
 ### 19.3 Merge math
 
-**AT-26. Rounding examples.** Type: Unit. Setup: for each row M1 to M10 of section 7.2, a board where that chain can be dragged. Action: commit it. Expected: the result and points exactly as in the table (for example M2: result 4, points 6; M6: result 64, points 88; M9: result 2048, points 3,072).
+**AT-26. Rounding examples.** Type: Unit. Setup: for each row M1 to M10 of section 7.2, a board where that chain can be dragged. Action: commit it. Expected: the result as in the table, and the points as in the second table of 7.2, which adds the chain bonus (for example M2: result 4, points 6; M6: result 64, sum 88, bonus 13, points 101; M9: result 2048, sum 3,072, bonus 307, points 3,379). Updated on 2026-12-05 for D-48: before it, the points were the sums. M7 and M8 (8 or more tiles) also report 1 chain star earned.
 
 **AT-27. Result facts.** Type: Unit. Setup: 10,000 random valid chains (seeds 1 to 10,000). Action: compute each result. Expected: every result is a power of two, never more than the sum, more than half the sum, and at least double the chain's last tile.
 
@@ -1799,11 +2195,11 @@ row 7:   8  32   8  32   8
 - Undo is disabled right after the Undo, because there is no snapshot.
 - Undo is enabled again after the next chain.
 
-**AT-79. Undo affordability uses the score without the chain's points.** Type: Unit. Setup: Board D with (0,7) = 2, (1,7) = 2, (2,7) = 4, (3,7) = 8, (4,7) = 16, (4,6) = 32, (3,6) = 32. Score 30. Action: commit that path in that order, then call Undo on the rules model. Expected: after the commit, score 126, H = 64, Undo cost 64, Undo disabled. The call is refused and the score stays 126.
+**AT-79. Undo affordability uses the score without the chain's points.** Type: Unit. Setup: Board D with (0,7) = 2, (1,7) = 2, (2,7) = 4, (3,7) = 8, (4,7) = 16, (4,6) = 32, (3,6) = 32. Score 30. Action: commit that path in that order, then call Undo on the rules model. Expected: after the commit, score 145 (sum 96 and chain bonus 19, so 115 points), H = 64, Undo cost 64, Undo disabled (145 minus 115 is 30). The call is refused and the score stays 145. (Updated on 2026-12-05 for D-48: the score was 126.)
 
 **AT-80. Undo cost comes from the current board, and records stay.** Type: Unit. Setup: Board D with (0,7) = 1024 and (1,7) = 1024. Score 20,000. Best Tile 1024. Action: commit (0,7), (1,7), then Undo. Expected: after the commit, score 22,048 and Undo cost 1,024. After Undo, the board equals the setup board (including the twelve 2s the chain cleared, D-39), score 18,976, Best Tile 2048 and Best Score 22,048.
 
-**AT-81. Undo after a Shuffle.** Type: Unit. Setup: Board D with (2,0) = 1024 and (1,7) = 8, so row 7 reads 8, 8, 8, 16, 8. Score 5,000. Action: commit (0,7), (1,7), (2,7), (3,7) (8, 8, 8, 16, worth 40), Shuffle, Undo. Expected: after the commit 5,040, after Shuffle 4,016, after Undo the board equals the setup board (unshuffled) and the score is 3,464.
+**AT-81. Undo after a Shuffle.** Type: Unit. Setup: Board D with (2,0) = 1024 and (1,7) = 8, so row 7 reads 8, 8, 8, 16, 8. Score 5,000. Action: commit (0,7), (1,7), (2,7), (3,7) (8, 8, 8, 16, sum 40, bonus 4, worth 44), Shuffle, Undo. Expected: after the commit 5,044, after Shuffle 4,020, after Undo the board equals the setup board (unshuffled) and the score is 3,464. (Updated on 2026-12-05 for D-48: the chain was worth 40, giving 5,040 and 4,016, and the same final score.)
 
 **AT-82. Undo does not rewind the random generator.** Type: Unit. Setup: AT-76 with seed 7, just before the Undo. Action: record the generator state, Undo, read the state again. Expected: the two states are equal.
 
@@ -1884,7 +2280,7 @@ Expected:
 - Best Tile and the run highest tile are 2048.
 
 **AT-100. Two values clear at once (example CL3).** Type: Unit. Setup: Board D with (0,7), (1,7), (2,7) and (3,7) all 1024. Score 0. Seeds 1 to 200. Action: commit (0,7), (1,7), (2,7), (3,7). Expected:
-- Score 4,096, and (3,7) = 4096.
+- Score 4,506 (sum 4,096 and chain bonus 410), and (3,7) = 4096. (Updated on 2026-12-05 for D-48: the score was 4,096.)
 - The rules model reports 20 cleared tiles: twelve 2s and eight 4s.
 - 23 new tiles, each 8, 16, 32 or 64. No tile below 8 is left on the board.
 
@@ -1944,7 +2340,7 @@ Play setups that need stars or free boosters can use a run file written by hand 
 **INFO guide (D-44, rewritten on 2026-10-14; it replaces How to play)**
 
 **AT-112. INFO opens from the splash.** Type: Play. Setup: the splash, with a saved run (a run in progress, then the app closed fully and reopened). Note Best Score and Best Tile. Action: tap INFO; scroll to the end; press Android back. Open INFO again and close it with its own close control. Then tap PLAY. Expected:
-- The screen opens titled "Info" with sections IN1 to IN17 of section 21.2 in order (IN17 added on 2026-10-21), every title and text exactly as written there.
+- The screen opens titled "Info" with sections IN1 to IN23 of section 21.2 in order (IN17 added on 2026-10-21, IN18 to IN23 on 2026-12-05), every title and text exactly as written there.
 - Both back and the close control return to the splash, not to the board. Best Score and Best Tile are unchanged.
 - PLAY opens the saved run unchanged.
 
@@ -1956,15 +2352,15 @@ Play setups that need stars or free boosters can use a run file written by hand 
 **AT-114. INFO never opens by itself.** Type: Play. Setup: a fresh install. Action: launch the app; tap PLAY; play until the run ends; tap New game; play a few moves; close the app fully, reopen it and tap PLAY. Expected: INFO never appears unless its button is tapped.
 
 **AT-115. Real tiles in the current skin, and the screen fits.** Type: Play. Setup: 360 x 720 dp and 360 x 640 dp portrait screens. Action: for each skin (Gumdrop, Slate, Nova), select it in Settings, then open INFO from the splash and from Pause, and scroll from the top to the end. Expected:
-- The rows IN1 (2, 2, 4 then 8), IN2 (2, 2, 2 then 4), IN6 (1024, 1024 then 2K) and IN12 (8 then 16) are drawn by that skin's own tile component, with its colors and font. The labels read "1024" and "2K".
+- The rows IN1 (2, 2, 4 then 8), IN2 (2, 2, 2 then 4), IN6 (1024, 1024 then 2K), IN12 (8 then 16) and IN18 (4, 4, 4, 4 then 16) are drawn by that skin's own tile component, with its colors and font. The labels read "1024" and "2K".
 - The result tile in each row is set apart from the tiles before it.
 - Titles and text use that skin's fonts, colors and casing.
-- The guide scrolls from IN1 to the end of IN17. Nothing is clipped on either screen.
+- The guide scrolls from IN1 to the end of IN23. Nothing is clipped on either screen.
 - Tapping or dragging the example tiles does nothing.
 
 **AT-116. The INFO content checks out.** Type: Unit. Setup: the content the screen shows (TH21). Action: read it, and check each example row on the rules model. Expected:
-- The screen title is "Info". Seventeen sections (IN17 added on 2026-10-21), titles and texts exactly as in section 21.2. Each title is 1 to 4 words. Each text is 1 to 3 sentences and at most 40 words.
-- Each chain row, laid out as touching cells on a test board, is a valid chain (D-04), and its result tile equals the merge result (TH15): 2, 2, 4 gives 8; 2, 2, 2 gives 4; 1024, 1024 gives 2048.
+- The screen title is "Info". 23 sections (IN17 added on 2026-10-21, IN18 to IN23 on 2026-12-05), titles and texts exactly as in section 21.2. Each title is 1 to 4 words. Each text is 1 to 3 sentences and at most 40 words.
+- Each chain row, laid out as touching cells on a test board, is a valid chain (D-04), and its result tile equals the merge result (TH15): 2, 2, 4 gives 8; 2, 2, 2 gives 4; 1024, 1024 gives 2048; 4, 4, 4, 4 gives 16.
 - The IN12 row: Double on a test board tile of 8 (TH11) makes 16, its result tile.
 - Each label equals NumberFormat's tile label (TH17): "1024" and "2K".
 
@@ -2140,7 +2536,7 @@ AT-147 to AT-153 cover the App's flow, so they are Play tests. AT-154 (added aft
 
 **AT-147. The splash shows at every launch.** Type: Play. Setup and action, in turn: (a) a fresh install, launch the app. (b) A run in progress: close the app fully and reopen it. (c) A run in progress: swipe the app away from recent apps and reopen it. (d) A run in progress with the no moves offer open: close the app fully and reopen it. Expected, every time:
 - The splash shows, not the board.
-- It holds the Settings gear, Best Score, Best Tile (once one exists) and three buttons in this order: PLAY, INFO, ABOUT.
+- It holds the Settings gear, Best Score, Best Tile (once one exists) and five buttons in this order: PLAY, CHALLENGES, HIGH SCORES, INFO, ABOUT (three before version 2, D-56).
 - It holds no New game and no Continue, and PLAY reads the same in (a) as in (b) to (d).
 - In (a) Best Score is 0. In (b) to (d) Best Score and Best Tile equal the values before closing.
 - It stays until a button is tapped. Leave it for 60 seconds: nothing changes.
@@ -2188,13 +2584,13 @@ Expected:
 The attribution itself is tested in AT-141 (now "Copyright 2026 Play, Inc.") and the NOTICE text in AT-142.
 
 **AT-155. Where the button shows, in every skin.** Type: Both. Updated on 2026-10-21 for the play screen button. Setup: 360 x 640 dp and 360 x 720 dp portrait screens, plus the phone shapes DESIGN_SYSTEM.md 7.15 lists (Bart's Fold5 cover and inner screens included). Action: for each skin (Gumdrop, Slate, Nova), select it in Settings, go to the splash, then open About from the splash and from Settings, and scroll About to the end. Then start or continue a run and look at the play screen; then in turn open the out of moves offer, Pause, Settings and About from Pause, Hammer targeting, the new game confirmation and the end of run screen. Expected:
-- The splash shows PLAY, INFO and ABOUT in that order, then a "Buy me a coffee" button below them at the bottom. It is fully visible without scrolling and not clipped.
+- The splash shows PLAY, CHALLENGES, HIGH SCORES, INFO and ABOUT in that order (version 2, D-56), then a "Buy me a coffee" button below them at the bottom. It is fully visible without scrolling and not clipped, on the 360 x 640 dp screen too.
 - About shows the support block with its "Buy me a coffee" button, whether opened from the splash or from Settings.
 - "Copyright 2026 Play, Inc." is still in About's first screenful without scrolling.
 - On the plain play screen, the button is shown exactly where DESIGN_SYSTEM.md 7.15 says for that skin and screen shape, and is not shown where it says there is no room. Where shown, it does not cover, overlap, move or shrink the board, the HUD or the booster bar: they are in the same place and size as with the button left out.
 - On the play screen it is hidden while the out of moves offer, Pause, anything opened from Pause, targeting, the new game confirmation or the end of run screen is open, and tapping where it was does nothing. It shows again when each closes back to the plain play screen.
 - Pause shows one "Buy me a coffee" row, in every skin, on every screen shape, and the play screen button is hidden behind it.
-- The button appears nowhere else: not on the out of moves offer, on the end of run screen, in Settings itself or in INFO.
+- The button appears nowhere else: not on the out of moves offer, on the end of run screen, in Settings itself or in INFO. Version 2: also not on the challenges map, the high score list, the challenge play screen or the challenge win and lose screens (AT-215).
 - The button is drawn in the current skin's style in every case.
 - Unit (UI test of the play screen): for each of the hiding states above, the button is hidden and ignores a press and release on its rect; with none open, it is visible where shown at all.
 
@@ -2330,7 +2726,7 @@ AT-155 and AT-157 were updated for the play screen button too.
 - (g) Tap the button cleanly.
 
 Expected:
-- (a) to (f): no hand off and no browser. (a) the chain as built commits as usual (D-06), with its score as the rules give it. The slide to the button may pass over tiles, and they join or backtrack by the usual rules (D-04, D-05), so the score depends on the path. For example, sliding down over (3,7) = 8 makes the chain 2, 2, 4, 8 and the score 5,016; sliding back over (2,6) backtracks to 2, 2 and the score is 5,004; a path that crosses no tile gives 2, 2, 2 and 5,008. The point of (a) is only that no hand off happens. (b) the chain cancels and nothing changes. (c) nothing is hammered, nothing is charged, and Hammer stays active (D-43), and the button is hidden throughout. (d) the second finger does nothing, and the chain commits on the first finger's lift. (e) and (f) nothing happens.
+- (a) to (f): no hand off and no browser. (a) the chain as built commits as usual (D-06), with its score as the rules give it. The slide to the button may pass over tiles, and they join or backtrack by the usual rules (D-04, D-05), so the score depends on the path. For example, sliding down over (3,7) = 8 makes the chain 2, 2, 4, 8 and the score 5,018 (sum 16 and chain bonus 2); sliding back over (2,6) backtracks to 2, 2 and the score is 5,004; a path that crosses no tile gives 2, 2, 2 and 5,008. The point of (a) is only that no hand off happens. (b) the chain cancels and nothing changes. (c) nothing is hammered, nothing is charged, and Hammer stays active (D-43), and the button is hidden throughout. (d) the second finger does nothing, and the chain commits on the first finger's lift. (e) and (f) nothing happens.
 - (g): exactly one hand off.
 
 **AT-171. A tap on the play screen button or the Pause row during a run leaves the run and the save untouched.** Type: Both. Setup: a run in progress right after a chain, with Undo enabled, at least 3 stars and 1 free booster held, on a phone where the button shows. Note the board, score, records, run highest tile, stars, free boosters held, Undo cost, skin and sound. Copy the save files aside. Action, in turn: (a) tap the button, wait on the page 10 seconds, return to the app from recent apps; (b) as (a), but tap the button while a move is still finishing on screen (right after committing another chain; note the state after that chain instead); (c) as (a), but end the app from recent apps while the browser is open, then open it again and tap PLAY; (d) open Pause, tap its Buy me a coffee row, wait on the page 10 seconds, return to the app from recent apps, then tap Resume. Expected:
@@ -2409,6 +2805,241 @@ Expected:
 | Last good copy of the run (SEC-02, QA SPL-01) | AT-95, AT-154 |
 | 2026-10-17 copyright line and Buy me a coffee (Bart) | AT-141, AT-142, AT-155 to AT-158 |
 | 2026-10-21 unlimited numbers (Bart) | AT-56, AT-85 to AT-88, AT-95, AT-117, AT-143, AT-144, AT-159 to AT-169 |
+| D-48 Chain bonus (2026-12-05) | AT-172 to AT-176, AT-26, AT-17, AT-20, AT-25, AT-79, AT-81, AT-100, AT-170, AT-201 |
+| D-49 What the player sees of the bonus | AT-177, AT-178, AT-201, AT-217 |
+| D-50 Chain stars and the free booster from chains | AT-179 to AT-184, AT-191, AT-192 |
+| D-51 High score list | AT-185 to AT-192, AT-216 |
+| D-52 A challenge, queues and Next tiles | AT-193, AT-194, AT-200, AT-202 |
+| D-53 Rules inside a challenge | AT-195 to AT-201, AT-216 |
+| D-54 Difficulty criteria and the 30 stops | AT-202 to AT-206 |
+| D-55 The map | AT-207 to AT-210, AT-191 |
+| D-56 Splash entries, Home and Pause | AT-211 to AT-215, AT-147, AT-155 |
+| D-57 Saving for version 2 | AT-191, AT-192, AT-197 |
+| Version 2 additions (Bart, 2026-12-05) | AT-172 to AT-217 |
+| INFO guide, version 2 sections (IN4, IN7, IN18 to IN23) | AT-112, AT-115, AT-116, AT-217 |
+
+The version 2 tests are in 19.20 (below, after this table).
+
+### 19.20 Added on 2026-12-05: version 2 (D-48 to D-57)
+
+Boards used: Board A2, Board A4 and Board D (19.0). "A path of N cells" means the first N cells of the snake path of AT-25 (row 0 left to right, row 1 right to left, and so on). Chains in Unit tests are committed by cell list (TH10) or built from values (TH25). Board X and the queues of CHX are in 22.1.
+
+**Chain bonus (D-48, D-49)**
+
+**AT-172. The bonus working.** Type: Unit (TH25). Setup: none. Action: for each chain of CB1 to CB10 (11.6) and M1 to M11 (second table of 7.2), give the values and read the tiles, step, different values, length share, variety share, bonus and points. Then call the bonus formula on a sum and a share. Expected: every figure exactly as in those tables (CB8 as exact whole numbers: bonus 220,496,237,756,059,484 and points 869,014,584,097,410,908). The formula gives: sum 10 and share 15 gives 2; sum 30 and share 15 gives 5; sum 10 and share 10 gives 1; sum 5 and share 10 gives 1; sum 4 and share 10 gives 0; sum 7 and share 10 gives 1. For a sum of 2^200 and share 10, the bonus equals (2^200 x 10 + 50) divided by 100 computed as whole numbers (compare with a big integer calculation, never a float).
+
+**AT-173. Shares by length and by variety.** Type: Unit (TH25). Setup: Board A2 for equal tile chains, and chains 2, 2, 4, 8 and so on up to 2^v. Action: read the length share for every length from 2 to 40, and the variety share and total share for v from 1 to 10. Expected:
+- Length share by tiles: 2 and 3 give 0; 4 and 7 give 10; 8 and 11 give 16; 12 and 15 give 20; 16 and 19 give 23; 20 and 23 give 26; 24 and 27 give 28; 28 and 31 give 30; 32 and 35 give 32; 36 and 39 give 33; 40 gives 35. Every length between two listed ones gives the same as the lower (for example 5 and 6 give 10).
+- Chain 2, 2, 4 (v 2) gives variety 0. The chains 2, 2, 4, 8 up to 2^v for v from 3 to 10 have v + 1 tiles. Total share: v 3 (4 tiles) 15; v 4 (5 tiles) 18; v 5 20; v 6 22; v 7 (8 tiles) 29; v 8 30; v 9 31; v 10 (11 tiles) 31.
+- A chain can never have variety 3 or more with fewer than 4 tiles (checked for every list of 2 and 3 tiles the joining rule allows).
+
+**AT-174. A commit scores the points, and the result comes from the sum alone.** Type: Unit. Setup: Board D with (0,7) = 8, (1,7) = 8, (2,7) = 16, (3,7) = 32. Score 1,000. Action: commit (0,7), (1,7), (2,7), (3,7). Then on a fresh copy of Board D with (0,7) = 16, (1,7) = 16, (2,7) = 16, (3,7) = 32, (4,7) = 32, (4,6) = 64, (3,6) = 64 and score 0, commit (0,7), (1,7), (2,7), (3,7), (4,7), (4,6), (3,6). Expected: first commit: sum 64, bonus 10, points 74, score 1,074, result 64 on (3,7). The snapshot holds 74 points. Best Score is 1,074 at once (D-16). The move result reports step 1, variety 3, bonus 10, points 74. Second commit: sum 240, bonus 36, points 276, score 276. The result is 128, not 256: the points (276) are above 256, so a developer who used the points for the result would be wrong. (CB4 is the same chain with these values.)
+
+**AT-175. Undo takes off the full points, and affordability uses them (D-28).** Type: Unit. Setup: Board D with (1,7) = 8, (2,7) = 16, (3,7) = 32, so row 7 reads 8, 8, 16, 32, 8. Score s is set to 64, 63 and 138 in three runs. Action: commit (0,7), (1,7), (2,7), (3,7) (points 74, result 64, so H = 64, B = 128 and the Undo cost is 64), then call Undo. Expected:
+- s 64: score 138 after the chain. Undo is usable (138 minus 74 is 64, at least 64). After Undo the board equals the setup board and the score is 0.
+- s 63: score 137. Undo is not usable (137 minus 74 is 63, below 64). The call is refused and the score stays 137. (Using the sum 64 instead of the points would wrongly allow it and leave minus 1.)
+- s 138: score 212. Undo usable. After Undo the score is 74.
+
+**AT-176. The ceiling test uses the points (D-37).** Type: Unit (TH14, TH10). Setup: Board D with (0,7), (1,7), (2,7) and (3,7) all 1024. Score set to 2^65600 minus 4,507, then 2^65600 minus 4,506, then 2^65600 minus 4,300. Action: for each score, read the joinable cells for the chain [(0,7), (1,7), (2,7)] and try to commit the four cell chain. Then commit the three cell chain. Expected:
+- 2^65600 minus 4,507: (3,7) is joinable. The four cell chain (sum 4,096, bonus 410, points 4,506) is accepted. The score becomes 2^65600 minus 1.
+- 2^65600 minus 4,506: (3,7) is not joinable, the four cell commit is refused and changes nothing. The three cell chain (3,072 points, no bonus) is accepted.
+- 2^65600 minus 4,300: the same. The sum alone (4,096) would fit, the points (4,506) do not.
+- The move check still finds a move in every case (the pairs fit).
+
+**AT-177. The live bonus line while dragging.** Type: Both. Setup: a board where the chain 8, 8, 8, 16, 16, 32 can be dragged (M6), score 0. Action: drag one tile at a time, then move back onto the fifth tile (the second 16), then back onto the fourth tile (the first 16), then lift. Expected, per step. The preview is the merge result of the sum (D-03) and never includes the bonus:
+
+| Tiles in the chain | Preview | The player also sees |
+|---|---|---|
+| 1 | none | nothing |
+| 2 (8, 8) | 16 | nothing |
+| 3 (8, 8, 8) | 16 | nothing |
+| 4 (8, 8, 8, 16) | 32 | the step cue, "Nice +4". No Mix. |
+| 5 (adds 16) | 32 | "Nice +6". No Mix. |
+| 6 (adds 32) | 64 | "Nice +13", "Mix of 3" |
+| back to 5 | 32 | "Nice +6", Mix gone |
+| back to 4 | 32 | "Nice +4" |
+| lift | none | the commit scores 44 points (sum 40, bonus 4), result 32, reward "Nice +4" |
+
+Unit (TH26): the same figures from the chain in progress. In Play, for every skin: the line appears at 4 tiles and disappears below 4; nothing extra shows for 2 and 3 tiles.
+
+**AT-178. Reward levels and words, and no new sound.** Type: Both. Setup: Board A4 (40 tiles of 4), a path of L cells for each L below. Action: read the reward (TH26) for each chain, and in Play drag and lift each one. Expected:
+
+| Tiles | Step | Level | Word | Bonus | Star | Free booster |
+|---|---|---|---|---|---|---|
+| 2 and 3 | 0 | none | none | 0 | no | no |
+| 4 | 1 | 1 | Nice | 2 | no | no |
+| 7 | 1 | 1 | Nice | 3 | no | no |
+| 8 | 2 | 2 | Great | 5 | yes | no |
+| 11 | 2 | 2 | Great | 7 | yes | no |
+| 12 | 3 | 3 | Superb | 10 | yes | no |
+| 15 | 3 | 3 | Superb | 12 | yes | no |
+| 16 | 4 | 4 | Amazing | 15 | yes | yes |
+| 19 | 4 | 4 | Amazing | 17 | yes | yes |
+| 20 | 5 | 5 | Incredible | 21 | yes | yes |
+| 40 | 10 | 5 | Incredible | 56 | yes | yes |
+
+- Play: the reward after the lift shows the word and "+bonus", the star moment from 8 tiles and the free booster moment from 16 tiles. Its strength never decreases from one step to the next and is strongest at 40 tiles. A 2 or 3 tile chain shows no reward. The reward holds input no longer than the move's own animation.
+- The audio service receives only the click requests of D-36 (TH20): the same count as before version 2 for the same drags. No new sound.
+- The same chains in a challenge show the word and bonus but no star and no free booster (AT-201).
+
+**Chain stars and free boosters (D-50)**
+
+**AT-179. Chain star thresholds.** Type: Unit. Setup: Board A2, score 0, run highest tile 2 (0 D-45 stars), no chain stars. Action: in turn, on a fresh state each time, commit a path of 7, 8, 12, 15, 16 and 40 cells. Expected:
+
+| Tiles | Chain stars earned | Chain free boosters earned | Stars after | Free boosters held after |
+|---|---|---|---|---|
+| 7 | 0 | 0 | 0 | 0 |
+| 8 | 1 | 0 | 1 | 0 |
+| 12 | 1 | 0 | 1 | 0 |
+| 15 | 1 | 0 | 1 | 0 |
+| 16 | 1 | 1 | 1 | 1 |
+| 40 | 1 | 1 | 1 | 1 |
+
+The move result reports the earned counts (TH12). With a held free booster after the 16 and 40 tile chains, every booster reads Free.
+
+**AT-180. The totals (D-50, examples CS5 to CS7).** Type: Unit (TH1, TH3). Setup and action, each from a fresh state on Board A2:
+- (a) Run highest tile 4096 (2 D-45 stars), C 0, F 0, used 0. Commit a path of 8. Expected: C 1, stars 3, free boosters earned 1, held 1 (CS6).
+- (b) The same start. Commit a path of 16. Expected: C 1, F 1, stars 3, earned 2, held 2 (CS7).
+- (c) Run highest tile 1024, C 1, F 0, used 0. Commit a path of 40. Expected: C 2, F 1, stars 2, earned 1, held 1 (CS5).
+- (d) Run highest tile 1024, C 2, F 0, used 0 (stars 2). Commit a path of 8. Expected: C 3, stars 3, earned 1, held 1.
+- (e) The HUD (Play) shows the total stars in every case, and the free boosters held.
+
+**AT-181. Undo takes back the chain star, so it cannot be farmed (CS8).** Type: Unit. Setup: Board A2, scripted spawn 2 always, score 10,000, run highest tile 4096 (2 D-45 stars), C 0, F 0, used 0. A path of 8 cells is the chain (sum 16, bonus 3, points 19, result 16). Action: commit the chain, then Undo, then the same chain again, then Undo, and so on for 20 cycles. Expected:
+- After the first commit: C 1, stars 3, held 1, score 10,019.
+- Undo is not free (held 1 minus r 1 is 0), so it is charged its cost, 64 (B is 128). It is usable (10,019 minus 19 is 10,000). After Undo: board equals the setup board, C 0, stars 2, held 0, used 0, score 9,936.
+- After the second commit: C 1, held 1, score 9,955. And so on.
+- After 20 cycles ending with an Undo: C 0, held 0, score 10,000 minus 20 x 64 = 8,720. At no time is C above 1 or held above 1.
+- Run highest tile stays 4096 and the D-45 stars stay 2 throughout.
+
+**AT-182. Undo and the free boosters held (CS9 to CS12).** Type: Unit. Setup and action, each from a fresh state on Board A2 with score 100,000 and scripted spawn 2:
+- (a) CS9: run highest tile 4096, C 0, F 0, used 0. Commit a path of 16 (C 1, F 1, stars 3, earned 2, held 2). Hammer on a tile (free: used 1, held 1). Undo. Expected: Undo is charged (held 1 minus r 2 is below 1). After: board equals the setup board, C 0, F 0, stars 2, earned 0, used 0 (the smaller of 1 and 0), held 0.
+- (b) CS10: run highest tile 8192 (3 D-45 stars, 1 free booster earned, held 1). Commit a path of 8. Expected: C 1, stars 4, earned 1, held 1. Undo is free (held 1 minus r 0 is 1): it charges 0. After: C 0, stars 3, earned 1, used 1, held 0.
+- (c) CS11: run highest tile 4096, C 3, F 0, used 1 (stars 5, earned 1, held 0). Commit a path of 8. Expected: C 4, stars 6, earned 2, held 1. Undo. Expected: Undo is charged (held 1 minus r 1 is 0). After: C 3, stars 5, earned 1, used 1, held 0.
+- (d) CS12: a 3 tile chain, then Undo. Expected: nothing is taken back (r is 0) and Undo behaves as in AT-76, free only when a free booster is held.
+- (e) Property, seeds 1 to 20, 2,000 random actions per run (chains including long paths on boards with many equal tiles, all five boosters, Undo): held is never below zero, used never above earned, Undo never raises held, and stars after "chain X, Undo, chain X, Undo, chain X" with the same cells equal the stars after chain X once (when X's cells are the same board each time).
+
+**AT-183. Nothing else earns a chain star.** Type: Unit. Setup: Board A2 with score 100,000 and run highest tile 2, C 0, F 0. Action: Hammer, Swap, Shuffle and Double (a tile that does not become a new highest tile), start a new run, load a saved run, and a 7 tile chain (TH10). Expected: C and F stay 0 after each. The move result of each reports 0 chain stars. A challenge (AT-201) earns none either.
+
+**AT-184. A D-45 star and a chain star in one move.** Type: Unit. Setup: Board D with a path of 8 cells holding 256 each (cells 0 to 7 of the snake path, so the other cells keep Board D values 2 to 16; the board's highest tile is 256). Score 0. Action: commit the 8 cells. Expected: sum 2,048, bonus 328 (16 percent), points 2,376, result 2048 on the last cell. The floor rises from 2 to 4 and the 2s clear. D-45 stars 0 to 1, C 0 to 1, stars 2, free boosters earned 0. The move result reports 1 star earned (D-45) and 1 chain star, notice values 2. Play: the clear notice reads "No more 2s" with one star, and the reward reads "Great +328" and "+1 star". Then Undo: C 0, D-45 stars still 1, stars 1.
+
+**High score list (D-51)**
+
+**AT-185. Entering the list.** Type: Unit (TH27). Setup: a list of 10 rows: 90,000, 80,000, 70,000, 60,000, 50,000, 40,000, 30,000, 20,000, 10,000, 5,000, each with the tile 2048 and a date, and Best Score 90,000. Action: end a run with the given peak score and a date, in separate runs from the same list. Expected:
+- Peak 5,000: not entered (HS2). The list is unchanged.
+- Peak 5,001: entered at place 10, the old 5,000 row is gone (HS3).
+- Peak 25,000: entered at place 8, after 30,000 and before 20,000, and the old 5,000 row is gone (HS4).
+- Peak 20,000, with a date later than the old 20,000 row's: entered at place 9, below the older 20,000 row (HS6). The 10,000 row moves to place 10 and the old 5,000 row is gone.
+- Peak 0: not entered. Peak 1 with a list of fewer than 10 rows: entered.
+- Peak 95,000: entered at place 1 and Best Score is 95,000 (set live earlier).
+- Each stored row has the run's peak score, the run's highest tile and the date given.
+
+**AT-186. The peak score is the best the run reached (HS5).** Type: Unit. Setup: Board D1024 with score 12,000, peak score 12,000, run highest tile 1024, Best Score 12,000. Action: Hammer three times on tiles that are not the 1024 (score 8,928), then New game and confirm. Also: a new run, three chains, an Undo and a Shuffle, reading the peak after each. Expected: after the three Hammers the peak is 12,000 and the score 8,928. The New game enters one row: score 12,000, tile 1024 (exponent 10) and the date. In the second part the peak equals the highest score after any move, never lowers, and is 0 at the start of a run. The peak is saved and restored with the run (TH18).
+
+**AT-187. When a run enters the list.** Type: Both. Setup: a run with peak 5,000 and the list empty. Action, in separate runs: (a) the offer opens and the player chooses End run; (b) the offer opens with nothing usable, so the run ends at once; (c) Pause, New game, confirm; (d) Pause, New game, cancel; (e) Pause, Home; (f) a damaged saved run is discarded at launch (AT-95); (g) Unit: End run with the saved run deleted and the list write failing. Expected:
+- (a), (b), (c): one row, 5,000. (c) shows no end of run screen.
+- (d) and (e): no row. In (e) the run stays saved and in progress.
+- (f): no row.
+- (g): the run file is gone, the list holds no row for it, and the next PLAY starts a new run. No duplicate row can come from that run.
+- A challenge win or loss never adds a row (AT-216).
+
+**AT-188. The seeded row for a version 1 profile (HS7 to HS9).** Type: Unit (TH18, TH27). Setup: a version 1 profile with Best Score 9,221,253,119,629,040,934 and Best Tile exponent 56, no list, and Bart's saved run from AT-159. Action: load the profile; read the list; then end the run with peak (a) exactly 9,221,253,119,629,040,934, (b) 10^19, (c) 5,000,000. Expected: the list has one seeded row: score 9,221,253,119,629,040,934, no tile, no date. With the saved run as the live row it is shown as "Now playing" just below the seeded row (equal scores, the older row first). (a) the run's row replaces the seeded row: one row, with the run's highest tile and the date. (b) a row 10^19 above the seeded row: two rows. (c) a row below the seeded row: two rows. A profile with Best Score 0 and no list has an empty list.
+
+**AT-189. The live row and Best Score agree.** Type: Both. Setup: the list of AT-185 and a saved run with peak 25,000. Action: read the rows the list screen shows (TH27), then raise the run's peak to 65,000 by a chain. Expected: first, 10 rows: 90,000, 80,000, 70,000, 60,000, 50,000, 40,000 and 30,000 (7 rows), the live row 25,000 at place 8 marked "Now playing", then 20,000 and 10,000. The stored 5,000 row is not shown. After the chain, the live row 65,000 is at place 4, after 90,000, 80,000 and 70,000, and 60,000 is at place 5. A run whose peak would rank 11th or lower shows no live row. A live row with a score equal to a stored row ranks below it. In Play, from the splash with the run saved: the list shows the same rows. Best Score is never below the top row, including the live row. With a live peak of 95,000, the live row is at place 1 and Best Score is 95,000.
+
+**AT-190. The end of run screen says the run's place.** Type: Play. Setup: a list with 3 rows (50,000, 30,000, 10,000). Action: end a run with peak 40,000, then another with peak 5,000 (list of 4 rows, so it enters at 5th place), then (with a full list of 10 rows, lowest 5,000) another with peak 4,000. Expected: the first run's screen shows "High score #2". The second shows "High score #5". The third shows nothing about the list. A run that also sets a new Best Score shows the New best badge and "High score #1".
+
+**AT-191. Saved fields are checked (D-57).** Type: Unit (TH18, the save format of docs/ARCHITECTURE.md). Setup: a valid profile (Best Score 5,000, Best Tile exponent 9) and a valid run, as in AT-95, in the new format with every new field. First load them unchanged as a control. Then load copies with exactly one of these faults:
+
+Profile, list:
+- (a) 11 rows. (b) Rows not sorted (a higher score below a lower one). (c) A row score above Best Score. (d) A row score 0. (e) A row tile exponent above Best Tile. (f) A row with a tile and no date. (g) A row with a date and no tile. (h) The date 2027-02-29. (i) The date 1999-12-31. (j) The date 2026-13-01. (k) Two rows with neither tile nor date. (l) A row score of 2^65600.
+- Valid controls: the date 2028-02-29; two rows with equal scores; a list of 0 rows; 10 rows.
+
+Profile, beaten:
+- (m) The number 0. (n) The number 31. (o) A repeat, 3 and 3. (p) 1.5. (q) The text "3". (r) The set {5} (4 unbeaten stops before it). (s) The set {8}.
+- Valid controls: {} ; {4}; {1, 2, 3, 5, 6, 7}; {2, 3}; 1 to 30.
+
+Run:
+- (t) Chain stars minus 1, or 1.5, or 1,000,001. (u) Chain free boosters above chain stars. (v) Free boosters used above the free boosters earned (chain stars and chain free boosters counted). (w) Peak score below the score. (x) Peak score 2^65600. (y) A snapshot with a free booster grant of 1 and a star grant of 0. (z) A star grant of 1 with chain stars 0. (aa) A star grant of 1 with snapshot points 18. (ab) A free booster grant of 1 with points 38. (ac) A grant of 2, or the text "1".
+- Valid controls: a star grant of 1 with points 19 and chain stars 1; a free booster grant of 1 with points 39, chain stars 1 and chain free boosters 1.
+
+Expected: the controls and valid controls load and equal what was saved. (a) to (l) drop the list: the profile loads with the list rebuilt as for a version 1 profile (one seeded row with Best Score 5,000), records and settings unchanged, nothing crashes. (m) to (s): beaten becomes empty, the list, records and settings are unchanged. (t) to (ac): the run is refused as in AT-95: no run, nothing crashes, the profile untouched.
+
+**AT-192. Saves from before version 2 load unchanged (D-57).** Type: Unit (TH18). Setup: the profile and run file of AT-95 and the 2026-10-20 build files of AT-169 (j), none with the new fields, plus a copy of Bart's run (AT-159). Action: load them. Expected:
+- The run: same board, score, run highest tile, free boosters used and snapshot. Chain stars 0, chain free boosters 0, peak score equal to the score, no grants. The stars and free boosters held are the D-45 values as before (Bart's run: 46 stars).
+- The snapshot's old points are plain sums: Undo takes them off exactly as before.
+- Best Score after the load is the larger of the saved Best Score and the run's peak score.
+- The profile: records and settings unchanged. List: one seeded row from Best Score (or empty if Best Score is 0). Nothing beaten.
+- Nothing is reported to the player, and nothing crashes.
+
+**Challenges (D-52, D-53)**
+
+**AT-193. The drops of CHX.** Type: Unit (TH28). Setup: CHX of 22.1 (Board X, its queues, 2 moves, target 85). Action: read the Next tiles; commit (0,3), (1,3), (2,3), (3,3); read everything; commit (0,0), (1,0), (1,1), (0,2), (1,2); read everything. Expected exactly as in 22.1: Next tiles at the start: column 0: 4, 2, 8; column 1: 4, 8, 2; column 2: 8, 2, 4; column 3: 2, 4, 8; column 4: 4, 2, 4. After chain 1: score 44, 1 move left, the board of 22.1, positions 1, 1, 1, 0, 0, Next tiles 2, 8, 4 / 8, 2, 4 / 2, 4, 8 / 2, 4, 8 / 4, 2, 4, status playing. After chain 2: score 85, 0 moves left, the board of 22.1, positions 3, 3, 1, 0, 0, Next tiles of column 0: 4, 2, 8, of column 1: 4, 8, 2. Status won (the score equals the target). The random number generator was never used (TH5), and no save was written except the beaten list (AT-197).
+
+**AT-194. A queue repeats.** Type: Unit (TH28). Setup and action: (a) a queue 4, 2, 8 at position 2: read the Next tiles, then take 4 tiles. (b) A queue of 6 at position 5. (c) A queue of 1 tile, 4. (d) Column 0's queue of CHX with all drops taken until position 6, then drop 1 more. Expected: (a) Next tiles 8, 4, 2; the 4 tiles taken are 8, 4, 2, 8 in that order; the position is then 6 (the Next tiles are 4, 2, 8 again). (b) Next tiles are the tile at position 5, then the first, then the second. (c) Next tiles 4, 4, 4, and every drop is 4. (d) the tile dropped is the first of the queue, 4.
+
+**AT-195. Win and loss (CH1 to CH6).** Type: Unit (TH28). Setup: CHX. Action and expected, as the table CH1 to CH6 in 22.2: won at 85 with the beaten write; target 90 lost "Out of moves" after the same two chains; the variation with column 0's queue starting 8 lost "No moves left" after 1 move with 1 move left; Try again restores the start (board, positions 0, score 0, moves 2); target 44 won after the first chain with 1 move unused; a chain cancelled at 1 tile is not a move. When both loss reasons hold, the reason is "Out of moves".
+
+**AT-196. A challenge has no boosters, clearing, stars or records.** Type: Unit (TH28, TH11, TH5). Setup: a challenge session on Board X with (0,3) = 1024, (1,3) = 1024 and the queues of CHX, 2 moves, target 5,000. The profile has Best Score 100, Best Tile exponent 8, a list of 2 rows, nothing beaten. Action: call Hammer, Swap, Shuffle, Double and Undo on it; then commit (0,3), (1,3). Expected: all five calls are refused and change nothing. The chain gives 2,048 points (no bonus for a pair), 2048 on (1,3). No tile is cleared: the six 2s of Board X are still there (one more may drop in). Stars 0, no free booster, no chain star. The profile is unchanged: Best Score 100, Best Tile exponent 8, the same list. The random number generator state is unchanged.
+
+**AT-197. An attempt is never saved; only "beaten" is.** Type: Both. Setup: a saved run (score 12,400, Undo enabled) and the profile. Copy all save files aside. Action: (a) play stop 1 to a win; (b) play stop 2 to a loss; (c) start stop 3, make one move, close the app fully, reopen; (d) Unit (TH23): hold back the profile writer while a challenge is won. Expected:
+- (a) Stop 1 is in the beaten list. The run file and the records are byte for byte as before; the list is unchanged.
+- (b) Nothing in any file changes.
+- (c) The splash shows. Opening stop 3 starts it from the beginning: the start board, score 0, all the moves. PLAY continues the saved run unchanged.
+- (d) While the writer is held back, the win screen has not shown. When it finishes, the beaten list holds the stop and the win screen shows. Winning an already beaten stop changes no file.
+- At no time does any file hold a challenge's board, moves left, queue positions or score.
+
+**AT-198. Restart, Try again and Map.** Type: Both. Setup: stop 4 (any 3 move stop) after 2 moves. Action: Pause, Restart; make 1 move; Pause, Map; tap the stop and Play. Also let a loss happen and tap Try again. Expected: Restart gives the start board, score 0, all moves, queue positions 0, with no confirmation, and the same Next tiles as at first. Map drops the attempt without a question, and Play starts from the beginning. Try again does the same as Restart. Nothing is counted and the beaten list does not change.
+
+**AT-199. The end of an attempt offers the right choices.** Type: Play. Setup: a win on stop 7 and a win on stop 30; a loss. Action: look at each end screen; press Android back. Expected: after the win on stop 7: "Challenge beaten", the score and the target, "Next challenge" (plays stop 8) and "Map". After the win on stop 30: "Map" only. After a loss: the reason ("Out of moves" or "No moves left"), the score and the target, "Try again" and "Map". Android back goes to the map. "Next challenge" works after winning a stop that was beaten before, and after beating a stop out of order (for example stop 6 with stops 4 and 5 unbeaten, which opens stop 7).
+
+**AT-200. What the challenge play screen shows.** Type: Play. Setup: any challenge, every skin, 360 x 720 dp and 360 x 640 dp. Action: look at the screen at the start and after each move. Expected: the challenge number ("Challenge N of 30"), the score, the target, the moves left, the board (5 columns, 5 or 6 rows), 3 Next tiles above every column that equal TH28's Next tiles after every move, and a Pause button. There is no booster bar, no star count, no Best Score and no Buy me a coffee button (AT-215). Nothing is clipped. The Next tiles do nothing when tapped or dragged. The joinable highlight, the preview and the bonus line work as in the standard game.
+
+**AT-201. The chain bonus applies in a challenge, and stars do not.** Type: Unit (TH28). Setup: a challenge session on a board with a path of eight 4s (CB5). Action: commit them. Expected: points 37 (sum 32, bonus 5), the score is 37, the reward is level 2 "Great +5". The move result reports no chain star, no free booster, no stars at all. TH26 shows the star flag false for 8 and 16 tile chains in a challenge. The score ceiling test uses the points as in the standard game.
+
+**The 30 challenges (D-54)**
+
+**AT-202. The shipped data is valid.** Type: Unit (TH29). Setup: the 30 shipped challenges. Action: read them. Expected, for every challenge: its stop number is 1 to 30 and unique; its moves, rows, tier and highest tile are those of the table in 22.3 for that stop; 5 columns; every cell filled with a power of two from 2 up to the tier's highest tile; the start board has a valid move; every queue has 6 to 30 tiles, each a power of two from 2 up to the highest tile; every power of two from 2 up to the highest tile appears at least once on the board or in the queues; the target is at least 1. Totals: 10 challenges of 3 moves, 10 of 5 and 10 of 10, at the stops listed in 22.3.
+
+**AT-203. Every recorded line wins.** Type: Unit (TH29, TH28). Setup: the 30 shipped challenges. Action: replay each recorded line on the rules model, a chain at a time. Expected: every chain is valid when it is played, the line uses at most the challenge's moves, and the status after the last chain is won. The line is not shown to the player in any screen (Play: no screen shows it).
+
+**AT-204. Every stop meets its criteria.** Type: Unit (TH29). Setup: the 30 shipped challenges and the solver. Action: for each stop, compute every measure of 22.3 for its tier and length. Expected, for every stop: all criteria of its column in the table of 22.3 hold, and the six criteria that hold for every stop. In particular: (3 and 5 moves) the solver's OPT is exact and the target equals the tier share of it, rounded up; (10 moves) the target equals the tier share of the best found, rounded up, and the report says "best found"; G1 and G2 fail with the stated margin; L2 fails from tier 3; R's win rate over seeds 1 to 10,000 is within the limit; the dead first move share, the drop count, the order shuffle count, drop blind and bonus off checks, and the chain length in the recorded line hold. The suite prints the measure for every stop so QA can read it. A stop that fails any criterion fails the test.
+
+**AT-205. The solver is right on a known board.** Type: Unit (TH29). Setup: CHX with 1 move, and with 2 moves. Action: run the solver. Expected: with 1 move, OPT is 44, and the distinct first moves are 8, with points 16, 16, 16, 16, 24, 24, 32 and 44 (the chains on (0,3) to (3,3) of 22.1). With 2 moves, OPT is at least 85, and the recorded line of CHX replays to 85. G1 and G2 on the 1 move version pick the 44 point chain. A 1 move challenge with target 45 is lost whatever the player does, and the solver says OPT 44 is below it.
+
+**AT-206. The path ramps and mixes the lengths.** Type: Unit (TH29). Setup: the table of 22.3. Action: read the stops in order. Expected: the moves of stops 1 to 30 are 3, 3, 5, 3, 5, 3, 10, 5, 3, 10, 5, 3, 5, 10, 3, 5, 10, 3, 5, 10, 3, 10, 5, 3, 10, 5, 10, 5, 10, 10; no three stops in a row have the same length; within each length the tier never falls from one stop to the next of that length; the first 6 stops are tier 1 or 2; the last 5 are tier 4 or 5.
+
+**The map (D-55)**
+
+**AT-207. Stop states and the open rule.** Type: Unit (TH30). Setup: each beaten set below. Action: read the state of all 30 stops. Expected: MP1 to MP8 of 22.4, and also beaten {2, 3}: Next 1, open 4, 5 and 6, locked 7 to 30. A call to start a locked stop is refused. The open rule: a stop that is not beaten is open if and only if at most 3 unbeaten stops are before it (check for every set in AT-191 that is valid, and for 1,000 random reachable sets: beating stops only when open reaches exactly the valid sets).
+
+**AT-208. Tapping a stop.** Type: Both. Setup: a profile with stops 1, 2 and 3 beaten (MP2). Action: tap stop 2 (beaten), stop 4 (next), stop 6 (open) and stop 9 (locked); on a card tap outside it, then Android back, then Play. Expected: stops 2, 4 and 6 open a card with "Challenge N", the moves ("3 moves", "5 moves" or "10 moves"), the target in the score format ("Reach 1,250" style), a "Beaten" mark for stop 2 only, and a Play button. Tapping outside or Android back closes the card and starts nothing. Play starts the attempt. Stop 9 opens no card and shows a short message ("Locked. Beat the stops before it first.") that goes away by itself. No sound plays. Nothing is saved by any of this.
+
+**AT-209. Progress, all beaten, and saving.** Type: Both. Setup: no stops beaten. Action: beat stop 1, then stops 2 and 3; read the map; close and reopen the app; then (Unit) load a profile with all 30 beaten. Expected: "0 of 30", then "1 of 30", then "3 of 30"; stops beaten stay lit and the next one is marked. After reopening the same. With all 30: "All 30 beaten" in place of the Next marker, "30 of 30", and every stop playable (a card opens for each).
+
+**AT-210. Where the map is reached from.** Type: Play. Action: open it from the splash CHALLENGES button; from a win screen (Map); from a loss screen (Map); from a challenge's Pause (Map). Press Android back on it. Expected: the map opens each time with the Next stop in view, and the beaten stops lit. Back returns to the splash from every one. It is reached from nowhere else (not from a standard run's Pause, not from the end of run screen).
+
+**Entry points, Home and Pause (D-56)**
+
+**AT-211. The splash of version 2.** Type: Play. Setup: a saved run, and a fresh install. Action: look at the splash; tap CHALLENGES, back; HIGH SCORES, back; PLAY. Expected: five buttons in this order: PLAY, CHALLENGES, HIGH SCORES, INFO, ABOUT, then the coffee button below, all visible without scrolling on 360 x 640 dp and 360 x 720 dp in every skin. CHALLENGES opens the map and HIGH SCORES the list, each over the splash; back returns to the splash. The saved run and the records are unchanged afterwards (the files are byte for byte the same). With no saved run, PLAY still starts a new run and CHALLENGES creates none. The list shows the saved run as "Now playing" (AT-189).
+
+**AT-212. Home in Pause keeps the run.** Type: Both. Setup: a run right after a chain, score 12,400, Undo enabled, at least 3 stars and 1 free booster held (NV1). Note the board, score, records, run highest tile, stars, free boosters held, peak score, Undo cost and the save files. Action: open Pause, tap Home; on the splash check the records; tap HIGH SCORES, back; tap CHALLENGES, win stop 1, Map, back; tap PLAY. Then repeat with the app swiped away while the splash shows (NV6). And repeat with a board that has no valid move (the offer would open). Expected:
+- Home shows the splash with no confirmation.
+- The run is saved and stays in progress. The high score list has no new row. The records are as noted.
+- PLAY shows the play screen, not Pause, with everything exactly as noted (every booster reads Free, Undo gives the board from before the last chain). A drag and targeting were cancelled and are not restored.
+- With no valid move, PLAY opens the no moves offer, as after a launch (GO7).
+- Unit (TH18, TH31): the run and profile read from the save after Home are equal, field by field, to those read before, except the new beaten stop in the profile after stop 1 is won.
+
+**AT-213. Pause in a challenge.** Type: Play. Setup: a challenge in progress after 1 move. Action: open Pause; check its entries; tap Resume; open Pause, tap Restart; make a move, open Pause, tap Map; open Pause again in a new attempt and tap Info, back, then Settings, back. Expected: Pause shows Resume, Restart, Map, Info, Settings and the Buy me a coffee row, in that order. It shows no New game and no Home. Resume continues the attempt exactly. Restart starts it again at once (no confirmation). Map shows the map and drops the attempt (no question). Info and Settings return to Pause with the attempt unchanged.
+
+**AT-214. Pause in a standard run.** Type: Play. Setup: a run in progress. Action: open Pause and check its entries; tap New game, cancel; tap New game, confirm. Expected: Pause shows Resume, New game, Home, Info, Settings and the Buy me a coffee row, in that order. New game asks for confirmation as before (AT-96); Home does not (AT-212).
+
+**AT-215. The coffee button on the new screens.** Type: Both. Setup: every skin. Action: look at the challenges map, the high score list, a challenge play screen, and the challenge win and loss screens, on a screen shape where the standard play screen shows the button. Then open a challenge's Pause and tap its Buy me a coffee row with the hand off captured (TH24). Expected: no button on any of those screens. The Pause row is there and makes exactly one hand off with the one address; coming back shows Pause as it was (AT-158), and the attempt continues.
+
+**AT-216. Challenges leave the run, the records and the list alone.** Type: Unit (TH18, TH28). Setup: a saved run, a profile with Best Score 50,000, Best Tile exponent 12 and a list of 3 rows, nothing beaten. Action: win a challenge, lose a challenge, restart one, leave one with Map. Expected: after every step the run file and its copies are byte for byte as before; Best Score, Best Tile, the settings and the list are unchanged. Only the beaten list changes, and only on the first win of a stop.
+
+**INFO guide (D-44)**
+
+**AT-217. The version 2 INFO text.** Type: Both (the Unit part is AT-116). Setup: none. Action: open INFO in each skin and read IN4, IN7 and IN18 to IN23. Expected: the texts of section 21.2 exactly. IN18 shows a row of four 4s then 16 drawn by the skin's tile component, with the result tile set apart. No section is longer than 40 words or 3 sentences. The guide scrolls from IN1 to IN23. INFO is reachable from the splash, from a run's Pause and from a challenge's Pause, and back returns to where it was opened.
 
 ## 20. Test hooks the acceptance tests need
 
@@ -2463,6 +3094,28 @@ For the contract in docs/ARCHITECTURE.md. The rules model (core and boosters) mu
 | TH23 | Hold back the save writer and release it, and read whether the board view has started showing the last move. | save, ui | AT-146 |
 | TH24 | Capture the address each Buy me a coffee button hands to the system instead of opening a browser, count the hand offs, and make the hand off report failure. | ui | AT-157, AT-170, AT-171 |
 
+**Version 2 (2026-12-05)**
+
+Existing hooks grow:
+
+- TH1 and TH2 also set and read: the chain stars, the chain free boosters, the peak score, and the star and free booster grants of the Undo snapshot (D-50, D-51).
+- TH3 also reads: the D-45 stars, the chain stars, the total stars, the chain free boosters, and whether Undo would be free now (11.8, "held minus r").
+- TH12 also reports for a committed chain: the length, the step, the variety, the length share, the variety share, the bonus, the points (sum plus bonus), the chain stars and chain free boosters earned, and the reward level and word (D-49). For a challenge move it reports the same without stars, plus the moves left, the queue positions and the drops (cell and value) in the order they landed.
+- TH14 (joinable cells) uses the points, bonus included (D-37, AT-176).
+- TH18 saves and loads the new run fields (chain stars, chain free boosters, peak score, snapshot grants) and the new profile fields (the high score list, the beaten challenges), with the validation result for each fault of AT-191.
+
+New hooks:
+
+| # | Hook | Area | Used by |
+|---|---|---|---|
+| TH25 | The chain bonus for a list of values or cells: tiles, step, different values, length share, variety share, bonus, points, merge result. Also the formula on its own: a sum and a share in, the bonus out, as whole numbers. | core | AT-172, AT-173, AT-174 |
+| TH26 | The reward information of a chain, in progress or committed, in the standard game or a challenge: step, level, word, Mix of N or none, bonus, star flag, free booster flag. | core, ui | AT-177, AT-178, AT-201 |
+| TH27 | The high score list: read the rows (score, tile exponent, date); end a run into it with a given peak score, tile and local date, by End run, by nothing usable, or by New game; make the list write fail; read the rows the list screen shows, with the saved run as the live row. | core, save, ui | AT-185 to AT-190, AT-216 |
+| TH28 | A challenge session built from data (board, rows, queues, moves, target): commit a chain by cell list; call any booster (refused); read the score, moves left, board, queue positions, the Next tiles of every column, the status (playing, won, lost with its reason) and the move result; restart; hold back the beaten write (as TH23). | core | AT-193 to AT-198, AT-201, AT-203, AT-205, AT-216 |
+| TH29 | The shipped challenge data (read the 30 stops with their tier, recorded line and all parts) and the solver and its measures for any challenge: OPT or best found, G1, G2, L2, R, the distinct moves with their points, the dead first move share, drop blind, order shuffles, bonus off, and replay of a recorded line. | core | AT-202 to AT-206 |
+| TH30 | The map: the state of each of the 30 stops for a given beaten set, tapping a stop (card, message or start), the progress text. | ui | AT-207 to AT-210 |
+| TH31 | Navigation: read the splash buttons and the entries of Pause in a standard run and in a challenge, and press Home, Restart and Map. | ui | AT-211 to AT-214 |
+
 ## 21. INFO guide (D-44)
 
 Bart's decision (2026-10-14): INFO opens one full guide that gives the player everything they need to understand the game: chains, merging and rounding, scoring, falling and new tiles, the highlight, small tiles clearing, stars and free boosters, each booster, the out of moves offer and the run's end, the records, and where skins and sound are. It replaces How to play everywhere, Pause included. It keeps the 2026-10-13 rules: short sections, real tile examples in the current skin, and it opens only when tapped.
@@ -2478,24 +3131,24 @@ The How to play screen of 2026-10-13 (sections HP1 to HP7) is gone. Its content 
 - Android back and the screen's own close control both close it and return to where it was opened. From the splash it returns to the splash. From Pause it returns to Pause, so the run stays paused until the player taps Resume.
 - It changes nothing. Board, score, stars, free boosters, Undo, records and settings stay exactly as they were. It is not a move.
 - It follows the shared arrangement for menus and dialogs, drawn in the current skin's style: fonts, colors, panels and casing (Bart, 2026-10-10).
-- It is one scrolling screen with the sections of 21.2 in order. Each section is a title of 1 to 4 words and 1 to 3 short sentences (at most 40 words), in the voice of How to play. There is no height limit: the guide is as long as its seventeen sections, and it scrolls.
+- It is one scrolling screen with the sections of 21.2 in order. Each section is a title of 1 to 4 words and 1 to 3 short sentences (at most 40 words), in the voice of How to play. There is no height limit: the guide is as long as its 23 sections, and it scrolls.
 - Example rows are real tiles drawn by the current skin's tile component, with tile labels (D-31), never pictures. A chain row shows the chain tiles in drag order, then the result tile. The Double row shows the tile before the Double, then the tile after it. The result tile is set apart so the player can tell it is the result. The tiles are only an illustration: tapping or dragging them does nothing.
 - The text is fixed. It holds no live numbers such as current prices or the score.
 - The layout is a design system choice.
 
 ### 21.2 The text
 
-Screen title: "Info". Seventeen sections, in this order.
+Screen title: "Info". 23 sections, in this order. IN18 to IN23 were added on 2026-12-05 for version 2, and IN4 and IN7 were reworded. IN18 to IN23 follow IN17 so the numbers stay put for the contract, even though they are rules a player meets earlier. If Bart wants the chain bonus right after Points, only the order of this table changes.
 
 | # | Title | Text | Example row | Result tile |
 |---|---|---|---|---|
 | IN1 | Make a chain | Slide across touching tiles, diagonals too, starting with two equal ones. Each next tile must match the last one or double it. A tile that does not fit simply does not join. | 2, 2, 4 | 8 |
 | IN2 | Merge | Lift your finger to merge, or lift on one tile to cancel. The tiles add up and round down to a tile number, so 2, 2, 2 makes 4. The new tile lands where your chain ended. | 2, 2, 2 | 4 |
 | IN3 | While you drag | While you drag, you see the tile your chain will make, and the tiles that can join next are highlighted. Slide back onto the previous tile to drop the last one. | none | none |
-| IN4 | Points | A chain scores the sum of its tiles, so 2, 2, 2 scores 6 although it makes 4. Only chains score. Your score never drops below zero. | none | none |
+| IN4 | Points | A chain scores the sum of its tiles, so 2, 2, 2 scores 6 although it makes 4. Longer chains earn a bonus on top. Only chains score, and your score never drops below zero. | none | none |
 | IN5 | New tiles | Tiles above fall into the gaps, and new tiles drop in from the top. New tiles are 2 to 16 at first and move up as your highest tile grows. | none | none |
 | IN6 | Moving up | When your highest tile reaches 2K (2048), and each time it doubles after that, the smallest number stops dropping in and its tiles clear from the board. Cleared tiles score no points. | 1024, 1024 | 2K |
-| IN7 | Stars | Each number that stops dropping in earns a star, once per run. Every 3 stars give you a free booster: the next booster you use costs nothing. Stars and free boosters end with the run. | none | none |
+| IN7 | Stars | Each number that stops dropping in earns a star, and so does each chain of 8 or more tiles. Every 3 stars give a free booster: your next booster costs nothing. Stars and free boosters end with the run. | none | none |
 | IN8 | Boosters | Boosters are paid from your score and never add points. Prices follow your highest tile, and a booster you can't afford is switched off. To cancel before you tap a tile, tap the booster again: nothing is charged. | none | none |
 | IN9 | Hammer | Tap Hammer, then a tile to smash it. The tiles above fall and a new tile drops in. | none | none |
 | IN10 | Swap | Tap Swap, then two tiles anywhere on the board, and they trade places. The two must be different numbers. | none | none |
@@ -2506,8 +3159,14 @@ Screen title: "Info". Seventeen sections, in this order.
 | IN15 | Records | Best score and Best tile are kept across runs, and spending never lowers them. When a run ends you see its score, its highest tile and New best if you beat your Best score. | none | none |
 | IN16 | Saving and settings | Your run saves after every move, and Play takes you back to it. New game in Pause starts over. Pick a skin and turn sound on or off in Settings. | none | none |
 | IN17 | Big numbers | Big tiles are shortened: 2048 shows as 2K, then come M, B, T and Q. After Q, labels go on with letters: aa, ab and so on. More letters means a bigger number. | none | none |
+| IN18 | Chain bonus | Chains of 4 or more tiles earn bonus points on top of their sum, in steps at 4, 8, 12, 16 tiles and so on. A chain with 3 or more different numbers earns more. | 4, 4, 4, 4 | 16 |
+| IN19 | Long chains | A chain of 8 or more tiles earns a star, and a chain of 16 or more also earns a free booster. Undo takes back the star and free booster that chain earned, so they cannot be earned twice. | none | none |
+| IN20 | Challenges | Challenges are short puzzles. Reach the target score within the moves you are given, with no boosters. Try as often as you like. | none | none |
+| IN21 | Next tiles | In a challenge, the tiles about to drop in are shown above each column, nearest first. Nothing is random, so you can plan around them. The nearest one lands lowest. | none | none |
+| IN22 | The map | The map shows the 30 challenges as stops on a path. Beaten stops light up and the next one is marked. If you are stuck, three more stops stay open. | none | none |
+| IN23 | High scores | High scores lists your 10 best runs on this phone, with the score, the highest tile and the date. A run is listed when it ends or when you start a new game. Challenges are not listed. | none | none |
 
-Sizes: titles of 3, 1, 3, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 3, 1, 3 and 2 words. Texts of 3, 3, 2, 3, 2, 2, 3, 3, 2, 2, 2, 2, 3, 3, 2, 3 and 3 sentences, and of 32, 37, 31, 27, 30, 32, 35, 38, 18, 19, 17, 19, 36, 34, 34, 30 and 33 words, 502 in all. IN17 was added on 2026-10-21 at the end, so IN1 to IN16 keep their numbers and the contract's sections stay in place. Four example rows: three chains of 2 or 3 tiles plus the result, and one Double (one tile plus the result). Booster names are those on the booster bar. "End run", "Out of moves", "Best score", "Best tile", "New best", "New game", "Pause", "Settings" and "Play" match the names on screen (DESIGN_SYSTEM.md 7.3 to 7.7 and the splash).
+Sizes: titles of 3, 1, 3, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 3, 1, 3, 2, 2, 2, 1, 2, 2 and 2 words. Texts of 3, 3, 2, 3, 2, 2, 3, 3, 2, 2, 2, 2, 3, 3, 2, 3, 3, 2, 2, 3, 3, 3 and 3 sentences, and of 32, 37, 31, 35, 30, 32, 39, 38, 18, 19, 17, 19, 36, 34, 34, 30, 33, 35, 39, 23, 30, 30 and 37 words, 708 in all. IN17 was added on 2026-10-21 at the end, and IN18 to IN23 on 2026-12-05, so IN1 to IN16 keep their numbers and the contract's sections stay in place. IN4 (27 to 35 words) and IN7 (35 to 39 words) were reworded for version 2. Five example rows: four chains of 2 to 4 tiles plus the result (IN1, IN2, IN6 and IN18), and one Double (one tile plus the result). Booster names are those on the booster bar. "End run", "Out of moves", "Best score", "Best tile", "New best", "New game", "Pause", "Settings" and "Play" match the names on screen (DESIGN_SYSTEM.md 7.3 to 7.7 and the splash).
 
 ### 21.3 Checks against the rules
 
@@ -2519,11 +3178,11 @@ Sizes: titles of 3, 1, 3, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 3, 1, 3 and 2 words. Tex
 | IN2 "lift on one tile to cancel" | A tile that breaks the rules never joins, so a chain of 1 tile is the only one that cancels. Lifting with 2 or more commits. | D-04, D-06 |
 | IN2 "lands where your chain ended" | The result goes in the chain's last cell. | D-09 step 3 |
 | IN3 | The preview shows the result from 2 tiles on. The highlight marks exactly the tiles that would join. Moving onto the tile just before the last removes the last one. | D-03, D-40, D-05 |
-| IN4 | Points are the sum of the tiles, not the result: 2, 2, 2 scores 6 and makes 4 (M2). Only committed chains add points. The score never goes below zero. | D-18, D-02, D-30 |
+| IN4 | Points are the sum of the tiles, not the result: 2, 2, 2 scores 6 and makes 4 (M2). Chains of 4 or more tiles add the chain bonus on top (IN18). Only committed chains add points. The score never goes below zero. | D-18, D-02, D-30, D-48 |
 | IN5 | Tiles above fall into the emptied cells and new tiles fill from the top. The spawn window is 2, 4, 8, 16 for the starting board and while the highest tile is 1024 or less, then moves up one step each time the highest tile doubles. | D-09, D-10, D-11, D-14 |
 | IN6 row: 1024, 1024 makes 2K | An equal pair. The sum, 2048, is already a power of two. 1024 shows in full and 2048 as "2K". This merge is the first clear (SC2). | D-04, D-02, D-31, D-38 |
 | IN6 "reaches 2K, and each time it doubles after that" | The window floor is 2 until H reaches 2048, then H / 512, so it rises at 2048 and at each doubling after. The value below the new floor stops spawning and every tile of it clears, scoring nothing. | D-10, D-38 |
-| IN7 | A star for each value that leaves the spawn window for the first time in a run. Hammer and Undo never earn one twice. Every 3 stars earn a free booster, which goes to the next booster used, automatically. Unused ones and the stars end with the run. | D-45, D-46 |
+| IN7 | A star for each value that leaves the spawn window for the first time in a run (Hammer and Undo never earn one twice), and one for each chain of 8 or more tiles. Every 3 stars earn a free booster, which goes to the next booster used, automatically. Unused ones and the stars end with the run. | D-45, D-46, D-50 |
 | IN8 | Boosters are paid from the score and add no points. Costs come from the highest tile (B). A booster that is not affordable is visibly disabled. Cancelling targeting charges nothing. | D-18, D-20, D-21, D-22, 13.1 |
 | IN9 | Hammer removes one tile, the tiles above fall one cell, and one new tile spawns at the top of that column. | D-23 |
 | IN10 | Swap works on any two tiles anywhere. A tile with the same value as the selected one cannot be picked. | D-24 |
@@ -2535,6 +3194,13 @@ Sizes: titles of 3, 1, 3, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 3, 1, 3 and 2 words. Tex
 | IN15 | Best Score and Best Tile are saved outside the run and never go down. The end of run screen shows the final score, this run's highest tile and the New best badge when the run beat the Best Score it began with. | D-16, D-17, D-41, 12.3 |
 | IN16 | The run saves as soon as each move resolves. PLAY continues the saved run. New game during a run is in Pause. Sound and skin are in Settings. | D-33, D-47, D-34, section 4 (Persistence) |
 | IN17 | Labels from 2048 on are a number plus a suffix per step of 1024: K, M, B, T, Q, then two lowercase letters (aa, ab and on), then three. One letter is smaller than two, two smaller than three. | D-31 |
+| IN18 row: 4, 4, 4, 4 makes 16 | An equal run of 4 tiles. The sum, 16, is already a power of two, so the result is 16. It is step 1, so it earns a bonus (CB2: 2 points). The bonus is on top of the sum and never changes the result. | D-04, D-02, D-48 |
+| IN18 "steps at 4, 8, 12, 16 tiles" | The length share rises with the step, the tiles divided by 4 rounded down. "Earns more" for 3 or more different numbers is the variety share. | D-48 |
+| IN19 | 8 or more tiles earn 1 chain star, 16 or more also earn 1 chain free booster. Undo takes them back so they cannot be earned twice. | D-50 |
+| IN20 | A challenge has a score target and a move limit, no boosters, and free retries. | D-53 |
+| IN21 | The Next tiles of each column are its queue's next 3. The first lands lowest. No random part. | D-52 |
+| IN22 | 30 stops. Beaten ones are lit and the lowest unbeaten one is marked. A stop is open with at most 3 unbeaten stops before it, so "three more stops" are open after the next one. | D-55 |
+| IN23 | The list holds 10 rows with the peak score, highest tile and date. A run enters when it ends or on New game, not for a challenge. | D-51 |
 
 Simplified on purpose. Each of these lines is true but leaves out a rare case:
 
@@ -2549,14 +3215,338 @@ Simplified on purpose. Each of these lines is true but leaves out a rare case:
 - IN11 and IN14: at the far ceiling (D-37), a matching pair whose merge or points would pass it does not count as a move, and Shuffle may find none. No player is expected to get there (about 32 years of play at Bart's pace).
 - IN17 does not say that the score uses the same letters once it passes 10 digits (D-32), that two letters become three after zz, or which letters are left out (l and o). "More letters means a bigger number" holds between suffix lengths; within one length, alphabet order is size order.
 - IN15 "if you beat your Best score": the Best Score from when the run began. A run that only equals it gets no badge.
-- IN16 "starts over": New game asks to confirm first (D-34).
+- IN16 "starts over": New game asks to confirm first (D-34). IN16 does not mention Home in Pause, which keeps the run and shows the splash (D-56).
+- IN18 does not give the shares or the rounding, or say that the merge result stays the same. The score and the reward on screen show the bonus.
+- IN19 says "a star" for 8 or more tiles and does not say that a 16 tile chain also earns the star, or that the stars count toward the free boosters of IN7.
+- IN22 "three more stops stay open": the first 4 unbeaten stops are open, so it is the next stop and three more.
+- IN20 and IN21 do not say how the queues repeat. IN23 does not describe the seeded row of a version 1 player.
 
 Reasoning:
 
-- Bart asked for one guide with everything the player needs. Seventeen short sections, each about one thing, are easier to scan than a few long ones. Each stays close to How to play's two sentences: at most three.
+- Bart asked for one guide with everything the player needs. 23 short sections, each about one thing, are easier to scan than a few long ones. Each stays close to How to play's two sentences: at most three.
 - The sections follow the order the player meets the rules: chain, merge, drag help, score, new tiles, moving up, stars, boosters, out of moves, records, saving and settings.
 - Each booster has its own section, because Bart asked for each one: what it does, that it is paid from the score, how prices behave, and Undo's limits.
 - Real tiles in the current skin show the player the exact tiles they will play with, including a label like "2K".
 - Each example is the simplest one that shows its rule: IN1 a sum that is already a power of two, IN2 the rounding case, IN6 the first clear and the first star, IN12 a Double.
 - No live numbers, so the text is always right, whatever the state of the run.
+
+## 22. Version 2: challenges, the map and the way in (D-52 to D-56)
+
+Bart's request (2026-12-05): beside the standard puzzle, a set of challenges in which the player must figure out how to reach a score in 3, 5 or 10 moves. The numbers that drop in are not random. They are built to be difficult and to need thinking ahead. A map shows progress: a winding path with one stop per challenge, beaten stops lit, the next one marked, and tapping a stop plays that challenge. Bart chose: the map is a challenge path, the tiles that will drop are shown, and there are 30 challenges, 10 of each length.
+
+The standard game keeps every rule it had (D-12 included: its spawns stay random and fill column by column). A challenge shares these rules with it: the chain rules (section 6), the merge result (section 7), the preview and the joinable highlight, and the chain bonus (D-48, D-49 without stars). Nothing else.
+
+### 22.1 What a challenge is made of (D-52)
+
+**D-52. The parts of a challenge.**
+
+| Part | What it is |
+|---|---|
+| Stop | Its number from 1 to 30, which is its place on the map and the order the player meets it. |
+| Moves | The move limit: 3, 5 or 10 (CHALLENGE_MOVES). The rules model accepts any whole number of 1 or more, so tests can use small ones. |
+| Target | The score to reach: a whole number of 1 or more. It uses the chain bonus, so it counts points, not sums. |
+| Rows | The board height. The columns are always 5 (tile sizes and every screen width depend on it). The rules model takes 4 to 8 rows. The 30 stops use 5 or 6 (section 22.3), so a person can hold the whole board in mind and the Next tiles have room above it. |
+| Board | Every cell holds a tile: a power of two of 2 or more. The board has a valid move. |
+| Queues | One fixed list of tiles per column, 5 in all. Each tile is a power of two of 2 or more. The 30 stops use queues of 6 to 30 tiles (QUEUE_MIN_LENGTH, QUEUE_MAX_LENGTH). The rules model accepts 1 or more. |
+| Recorded line | One winning line found by the generator: a list of chains that, replayed on the rules model, reaches the target within the moves. It is data for tests. The player never sees it. |
+| Tier | The difficulty class of section 22.3. |
+
+A challenge has no random part at all. The same moves always give the same result, so the rules model needs no random number generator for it, and a seed is never involved.
+
+**How the drops work.**
+
+- Each column has its own queue and its own position in it. A position is how many tiles of the queue have already dropped. Every attempt starts at position 0.
+- After a chain, gravity runs as in section 8 (tiles fall straight down in each column). Then each column that has empty cells refills from the top, one tile at a time, taking its queue's next tiles in order. A tile enters at the top and falls to the lowest empty cell, so the first tile taken lands lowest, the next one above it, and so on.
+- The columns are independent. The order in which the columns refill does not matter.
+- The queue repeats. After the last tile the position goes back to the first tile, so a queue never runs out. The standard game's fill order (D-12) does not apply.
+
+**What the player sees: the Next tiles.** Above every column, the next 3 tiles of its queue (NEXT_TILES_SHOWN), the next one to drop nearest the board and the later ones above it. When the queue is about to repeat, the first tiles show again after the last one. A column with 2 empty cells after a chain gets exactly the first 2 tiles shown above it, the first one on the lower cell. They are only a display: tapping or dragging them does nothing. How they look is a design system choice.
+
+**Worked example CHX.** A small board for tests. It is not one of the 30 stops, and its limit of 2 moves is not a shipped limit. Board X (4 rows, columns 0 to 4):
+
+```
+row 0:   2   4   2   4   2
+row 1:   8  16   8  16   8
+row 2:   2   4   2   4   2
+row 3:   8   8   8  16   8
+```
+
+Queues (first tile first, each repeats after its last): column 0: 4, 2, 8, 4, 2, 8. Column 1: 4, 8, 2, 4, 8, 2. Column 2: 8, 2, 4, 8, 2, 4. Column 3: 2, 4, 8, 2, 4, 8. Column 4: 4, 2, 4, 2, 4, 2. Moves 2, target 85. The Next tiles at the start, nearest first: column 0: 4, 2, 8; column 1: 4, 8, 2; column 2: 8, 2, 4; column 3: 2, 4, 8; column 4: 4, 2, 4.
+
+Move 1: the chain (0,3), (1,3), (2,3), (3,3), which is 8, 8, 8, 16. It is valid: 8 equals 8, 8 equals 8, and 16 is double 8. Sum 40. Result 32 (the largest power of two not above 40) on (3,3). Four tiles is step 1, 10 percent, and 2 different values give no variety share, so the bonus is (40 x 10 + 50) divided by 100 = 4, and the points are 44. Score 44, 1 move left. Cells (0,3), (1,3) and (2,3) are emptied. Columns 0, 1 and 2 each fall by one cell and take one tile from their queue at the top: 4 on (0,0), 4 on (1,0), 8 on (2,0). The board is now:
+
+```
+row 0:   4   4   8   4   2
+row 1:   2   4   2  16   8
+row 2:   8  16   8   4   2
+row 3:   2   4   2  32   8
+```
+
+Queue positions: columns 0, 1 and 2 at 1, columns 3 and 4 at 0. The Next tiles: column 0: 2, 8, 4; column 1: 8, 2, 4; column 2: 2, 4, 8; column 3: 2, 4, 8; column 4: 4, 2, 4.
+
+Move 2: the chain (0,0), (1,0), (1,1), (0,2), (1,2), which is 4, 4, 4, 8, 16. It is valid: (1,1) touches (0,2) diagonally, 8 is double 4 and 16 is double 8. Sum 36, result 32 on (1,2). Five tiles is step 1 (10 percent) and 3 different values add 5, so the share is 15 percent and the bonus is (36 x 15 + 50) divided by 100 = 5. Points 41. Score 85, which reaches the target of 85. The attempt is won. (The board still finishes the move: column 0 loses 2 tiles and takes 2, 8 lands on (0,0) and 2 on (0,1), the 2 first, lowest. Column 1 loses 2 tiles and takes 8 then 2, with 8 on (1,1) and 2 on (1,0).) The board after it:
+
+```
+row 0:   8   2   8   4   2
+row 1:   2   8   2  16   8
+row 2:   2  32   8   4   2
+row 3:   2   4   2  32   8
+```
+
+Queue positions: columns 0 and 1 at 3, column 2 at 1, columns 3 and 4 at 0.
+
+Variations: with target 90 the same two moves end at 85 with 0 moves left, which is a loss ("Out of moves"). With column 0's queue starting 8, 2, 8, 4, 2, 8, the one chain (0,3), (1,3) of 8, 8 (points 16, result 16 on (1,3)) leaves a board with no valid move and 1 move left, which is a loss ("No moves left"): column 0 reads 8, 2, 8, 2.
+
+### 22.2 Rules inside a challenge (D-53)
+
+**D-53. Playing a challenge.**
+
+Same as the standard game:
+
+- Chains: the joining rule, backtracking, the hit area, one finger, lifting (sections 6.1 to 6.5). The merge result and the live preview (section 7). The joinable highlight (6.7). The click (D-36).
+- Points: the sum plus the chain bonus (D-48), shown with the rewards of D-49. The score starts at 0 and only goes up.
+- The valid move test is the touching equal pair of D-15. Values in a challenge stay far below the ceiling of D-37, so the ceiling never applies.
+
+Not in a challenge:
+
+- No boosters and no Undo: the booster bar is not shown. There is no free booster.
+- No stars and no chain stars, and no star or free booster marks (D-49, D-50).
+- No spawn window, no random numbers, and no small tile clearing (D-38). Tiles drop from the queues only (D-52).
+- No Best Score, Best Tile, run highest tile or high score list. A challenge never touches the records (11.9).
+- No Undo snapshot and no save of the attempt.
+
+**A move.** A move is a committed chain. A chain cancelled at 1 tile is not a move. It resolves in this order:
+
+1. Add the points to the score.
+2. Put the merge result in the chain's last cell and empty the other chain cells.
+3. Gravity (section 8, step 5).
+4. Drops from the queues (D-52).
+5. Moves left goes down by 1.
+6. Win and loss check.
+
+**Win and loss.**
+
+- Won: after a move resolves, the score is at least the target. This is checked first, so a chain that reaches the target on the last move is a win, and the drops still happen before the win shows.
+- Lost, if not won: the moves left are 0 ("Out of moves"), or the board has no valid move ("No moves left"). The reason shows on the loss screen. When both are true, it shows "Out of moves".
+- Nothing else ends an attempt. There is no timer.
+
+**Tries.** Unlimited and free. Restart and Try again put the attempt back at its start: the board, the queue positions at 0, the score 0 and all the moves. Nothing is counted.
+
+**Saving.**
+
+- An attempt is never saved. Leaving it (Pause, then Map; the app closed or killed) drops it. Pressing the phone's home button keeps it while the app stays alive, like a run (SP3); a drag in progress is cancelled (6.5). If the system ends the app, the next launch shows the splash.
+- The standard run's saved files are never read or written by a challenge. A run saved when the player left it is still there afterwards, unchanged, whatever happened in the challenges.
+- What is kept: which challenges are beaten, and nothing more. No best score, no number of tries, no best moves. A win writes the stop into the beaten list at once, before the win screen shows. Winning an already beaten stop changes nothing. Keeping more would need new screens and new rules for no clear gain.
+
+**What the play screen shows.** The challenge number (for example "Challenge 7 of 30"), the score, the target, the moves left, the board, the Next tiles above each column (D-52), and a Pause button. It shows no booster bar, no stars, no Best Score and no Buy me a coffee button (15.5). How it looks is a design system choice.
+
+**The end of an attempt.**
+
+| Result | What the player sees | The choices |
+|---|---|---|
+| Won | "Challenge beaten", the score and the target | "Next challenge", which plays the stop after this one (shown only when there is one: not after stop 30), and "Map". |
+| Lost | "Out of moves" or "No moves left", the score and the target | "Try again" and "Map". |
+
+Android back on either screen goes to the map. "Next challenge" is never locked. The stop being played was open or beaten, so at most 3 unbeaten stops came before it, and winning it leaves at most that many before the stop after it. By the rule of D-55 the next stop is therefore open or beaten, and it plays at once. It can also be a stop that was already beaten.
+
+**Pause in a challenge** shows: Resume, Restart, Map, Info, Settings and the Buy me a coffee row (15.5). Restart puts the attempt back at its start with no confirmation. Map leaves the attempt, dropped, with no confirmation, because tries are free. Info and Settings open and close as in a run. Pause never shows New game or Home in a challenge.
+
+Worked examples, on CHX of 22.1 with its target of 85 and 2 moves unless stated:
+
+| # | Situation | Result |
+|---|---|---|
+| CH1 | The two chains of CHX. | After move 1: score 44, 1 move left, no result. After move 2: score 85, which equals the target. Won. Beaten written. |
+| CH2 | Target 90, the same two chains. | After move 2: score 85, 0 moves left. Lost, "Out of moves". |
+| CH3 | A first chain (0,3), (1,3) with column 0's queue starting 8. | Score 16, 1 move left, no valid move. Lost, "No moves left". |
+| CH4 | After CH2, Try again. | Score 0, 2 moves left, queue positions 0, the start board. The same drops come in the same order. |
+| CH5 | Target 44, the first chain of CHX. | After move 1: score 44, equal to the target. Won with 1 move unused. |
+| CH6 | A 2 tile chain is dragged and lifted after one tile (cancel). | Not a move: moves left unchanged. |
+| CH7 | A chain of eight 4s (CB5) in a challenge. | Points 37 (sum 32 and bonus 5). The reward "Great +5" shows (D-49). No star and no star mark. |
+
+### 22.3 Difficulty criteria and the 30 stops (D-54)
+
+The designer does not write the 30 boards. The core-logic-dev builds a solver and a generator that find boards meeting these criteria, with tests that prove it (AT-202 to AT-206). The result is fixed data shipped in the game, not generated while playing.
+
+**Words used.**
+
+- A **distinct move** is a chain counted once for its set of cells and its last cell. Two chains with the same cells and the same last cell make the same board and the same points. (The order inside the chain can differ.)
+- **OPT** is the best score any line of M moves can reach on the start board. A line stops early when no valid move is left.
+- **Dead first move:** a distinct first move after which no line of the remaining moves reaches the target.
+- **Greedy by points (G1):** at every move takes the chain with the most points. A tie goes to the chain with more tiles, then to the chain whose cell list comes first in reading order (row 0 left to right, then row 1, and so on, comparing cell by cell).
+- **Longest chain (G2):** takes the chain with the most tiles. A tie goes to more points, then reading order.
+- **Lookahead (L2):** at every move takes the first chain of the best 2 move line (the most total points), with the same tie order. With 1 move left it plays like G1.
+- **Random player (R):** at every move picks a random tile that touches an equal tile as the start. Then it adds a random joinable tile again and again, and before each addition stops with chance 1 in 2 once it has 2 tiles. Seeds 1 to 10,000 give 10,000 playouts.
+- **Drop blind:** every tile that drops in is replaced by a blocker, a tile that never joins any chain. It stays where it falls.
+- **Order shuffle:** every column's queue is shuffled with a seed (seeds 1 to 10 give 10 shuffles). The board is not changed.
+- **Bonus off:** the chain bonus tables are zero (TH4).
+
+**What the solver may claim, for each length.** A 10 move search cannot be exhaustive, so the claims differ and must never be overstated:
+
+| Moves | The solver proves | Everything else |
+|---|---|---|
+| 3 | OPT exactly, by a full search of every distinct move at every step. Pruning is allowed only when it cannot lose a better line. Every count (dead first moves, drop blind, order shuffles, bonus off) is exact. | G1, G2, L2 and R are run, not proved. |
+| 5 | The same, exactly. A board the exact search cannot finish within the developer's time budget (10 minutes on one board is the suggestion) is not used. | The same. |
+| 10 | Only that the target is beatable: the recorded line replays on the rules model and reaches the target within 10 moves. It also reports BF, the best score of its strongest search (for example a beam search), and says "best found", never "optimal". | The checks marked "budgeted" use the same search with the same width and call a result below the target "not found", which is evidence and not proof. |
+
+**The criteria.** Every stop has a tier from 1 to 5 (the table below). The thresholds depend on the tier and on the length.
+
+| Criterion | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Tier 5 |
+|---|---|---|---|---|---|
+| Target, as a share of OPT. 3 moves | 80 percent | 85 | 90 | 95 | 100 |
+| 5 moves | 75 | 80 | 85 | 90 | 95 |
+| 10 moves, a share of BF | 70 | 75 | 80 | 85 | 90 |
+| G1 and G2 each score at most this share of the target | 90 | 85 | 80 | 75 | 70 |
+| L2 scores below the target | no need | no need | yes | yes | yes |
+| R reaches the target in at most this share of 10,000 playouts | 5 percent | 3 | 2 | 1 | 0.5 |
+| Dead first moves, at least. 3 moves | 50 percent | 60 | 70 | 80 | 85 |
+| 5 moves | 40 | 50 | 60 | 70 | 75 |
+| 10 moves (budgeted) | 30 | 40 | 50 | 60 | 65 |
+| Chains in the recorded line that use a tile that dropped in. 3 moves | 1 | 1 | 2 | 2 | 2 |
+| 5 moves | 2 | 2 | 3 | 3 | 4 |
+| 10 moves | 4 | 5 | 6 | 7 | 8 |
+| Order shuffles below the target, at least (of 10) | 6 | 7 | 8 | 9 | 10 |
+| Drop blind best score below the target | yes | yes | yes | yes | yes |
+| Bonus off best score below the target | no need | yes | yes | yes | yes |
+| A chain in the recorded line with 4 or more tiles and 3 or more different values | no need | no need | yes | yes | yes |
+| A chain in the recorded line with at least this many tiles. 3 moves | none | none | none | 6 | 8 |
+| 5 and 10 moves | none | none | none | 8 | 12 |
+
+These hold for every stop, whatever its tier:
+
+1. Beatable: the recorded line replays on the rules model and reaches the target within the moves.
+2. The target cannot be reached in fewer moves than the limit (OPT of one move fewer is below the target; for 10 moves, the budgeted best of 9 moves).
+3. The start board has a valid move, 5 columns, and 5 or 6 rows.
+4. Every tile on the board and in the queues is a power of two from 2 up to the tier's highest tile (table below), and every power of two in that range appears at least once on the board or in the queues. So at least 4 different values appear, enough for the variety bonus.
+5. Every queue has 6 to 30 tiles.
+6. Greedy fails: G1 and G2 score below the target (the tier share in the table is a stronger form of this).
+
+Why these criteria, in plain words:
+
+- "Think through what comes next" is measured by the drop criteria. If the winning line needs tiles that dropped in (the drop count), the Next tiles matter. If the target cannot be reached once the dropped tiles are blockers, the drops are not decoration. If shuffling the queues usually breaks the win, the order of the drops matters, so the player has to read the Next tiles and not just the board.
+- "Difficult" is measured by the players that do not think ahead. G1, G2 and R must fail, and from tier 3 L2 must fail too, so a player who sees only two moves ahead is not enough.
+- "Fair" is measured by beatability and by the shares. The target is a share of the best score the solver finds, so it is reachable. Tier 5 on 3 or 5 moves asks for the best (3 moves) or near the best (5 moves) line, which a person can find with care because the board is small.
+- The chain bonus is the heart of it. From tier 2 the bonus must matter, from tier 3 the winning line holds a varied chain, and from tier 4 a long one, so the player learns to build chains of 6, 8 and 12 tiles.
+- The first moves matter. Dead first moves make the player think before the first chain, not after.
+
+**The 30 stops.** The player meets them in this order. The lengths are mixed so the path ramps, with no 10 of one length in a row. "Place" counts the stops of the same length: the first 3 move stop is place 1, and so on. The tier comes from the place: places 1 and 2 are tier 1, 3 and 4 tier 2, 5 and 6 tier 3, 7 and 8 tier 4, 9 and 10 tier 5. The highest tile is for the board and the queues: tier 1 and 2 use up to 16, tiers 3 and 4 up to 32, and tier 5 up to 64.
+
+| Stop | Moves | Place | Tier | Rows | Highest tile |
+|---|---|---|---|---|---|
+| 1 | 3 | 1 | 1 | 5 | 16 |
+| 2 | 3 | 2 | 1 | 5 | 16 |
+| 3 | 5 | 1 | 1 | 5 | 16 |
+| 4 | 3 | 3 | 2 | 5 | 16 |
+| 5 | 5 | 2 | 1 | 5 | 16 |
+| 6 | 3 | 4 | 2 | 5 | 16 |
+| 7 | 10 | 1 | 1 | 6 | 16 |
+| 8 | 5 | 3 | 2 | 5 | 16 |
+| 9 | 3 | 5 | 3 | 5 | 32 |
+| 10 | 10 | 2 | 1 | 6 | 16 |
+| 11 | 5 | 4 | 2 | 5 | 16 |
+| 12 | 3 | 6 | 3 | 5 | 32 |
+| 13 | 5 | 5 | 3 | 6 | 32 |
+| 14 | 10 | 3 | 2 | 6 | 16 |
+| 15 | 3 | 7 | 4 | 5 | 32 |
+| 16 | 5 | 6 | 3 | 6 | 32 |
+| 17 | 10 | 4 | 2 | 6 | 16 |
+| 18 | 3 | 8 | 4 | 5 | 32 |
+| 19 | 5 | 7 | 4 | 6 | 32 |
+| 20 | 10 | 5 | 3 | 6 | 32 |
+| 21 | 3 | 9 | 5 | 5 | 64 |
+| 22 | 10 | 6 | 3 | 6 | 32 |
+| 23 | 5 | 8 | 4 | 6 | 32 |
+| 24 | 3 | 10 | 5 | 5 | 64 |
+| 25 | 10 | 7 | 4 | 6 | 32 |
+| 26 | 5 | 9 | 5 | 6 | 64 |
+| 27 | 10 | 8 | 4 | 6 | 32 |
+| 28 | 5 | 10 | 5 | 6 | 64 |
+| 29 | 10 | 9 | 5 | 6 | 64 |
+| 30 | 10 | 10 | 5 | 6 | 64 |
+
+Counts: 10 stops of 3 moves (1, 2, 4, 6, 9, 12, 15, 18, 21, 24), 10 of 5 moves (3, 5, 8, 11, 13, 16, 19, 23, 26, 28) and 10 of 10 moves (7, 10, 14, 17, 20, 22, 25, 27, 29, 30). The 3 and 5 move stops use 5 rows, except that the 5 move stops from place 5 on use 6. All 10 move stops use 6.
+
+**How the difficulty rises.** Inside each length it rises every two places, by the tier. Across lengths a stop can sit up to 2 tiers below an earlier stop of another length (stop 10 is tier 1 after stop 9 at tier 3), because a 10 move puzzle is a different kind of work, longer rather than stricter. Nothing more is claimed across lengths. The first 6 stops are all tier 1 or 2, the last 5 are tiers 4 and 5.
+
+**When a criterion cannot be met.** If the generator cannot find a board for a stop after a stated number of tries, the core-logic-dev reports which criterion blocks it and the numbers reached. The designer then relaxes that threshold in this section, for that tier and length. A criterion is never dropped silently, and a board that fails one is never shipped.
+
+### 22.4 The map (D-55)
+
+Bart's request: a winding path with one stop per challenge. Beaten stops light up, the next one is marked, and tapping a stop plays that challenge.
+
+**D-55. Stops and the open rule.**
+
+| State | Meaning | Can it be played? |
+|---|---|---|
+| Beaten | It is in the saved beaten list. It is lit. | Yes, again, any time. |
+| Next | The lowest numbered stop that is not beaten. It is marked. | Yes. |
+| Open | Not beaten, not the Next one, and at most 3 unbeaten stops come before it. | Yes. |
+| Locked | Not beaten, with 4 or more unbeaten stops before it. | No. |
+
+The rule in one line: **a stop that is not beaten is open when at most 3 unbeaten stops come before it** (MAP_OPEN_AHEAD, section 18). The Next stop has none before it. So the first 4 unbeaten stops are always playable.
+
+Reasoning: a player stuck on one hard stop must still be able to move on. With the 3 open stops after it they can play on, and every stop they beat opens the next locked one. A player can leave up to 3 stops unbeaten and still go forward. A player who wants to finish the path must beat them, and the Next marker keeps pointing at the first one left. Locking later stops stops the whole map being a pile of 30 choices on the first day, and it keeps "the next one" meaningful.
+
+Worked examples (stops 1 to 30, B is the beaten set):
+
+| # | Beaten | Next | Open | Locked |
+|---|---|---|---|---|
+| MP1 | none (a new player) | 1 | 2, 3, 4 | 5 to 30 |
+| MP2 | 1, 2, 3 | 4 | 5, 6, 7 | 8 to 30 |
+| MP3 | 1, 2, 3, 5 | 4 | 6, 7, 8 | 9 to 30 (stop 5 was beaten out of order, so 8 opens) |
+| MP4 | 1, 2, 3, 5, 6, 7 | 4 | 8, 9, 10 | 11 to 30 |
+| MP5 | 1 to 3, 5 to 8 | 4 | 9, 10, 11 | 12 to 30 (stuck on 4: the player still goes on) |
+| MP6 | 1 to 10 | 11 | 12, 13, 14 | 15 to 30 |
+| MP7 | 1 to 29 | 30 | none | none |
+| MP8 | 1 to 30 | none | none | none (all beaten) |
+
+**Tapping a stop.**
+
+- A Next, open or beaten stop opens a card with: its number ("Challenge 7"), its moves ("5 moves"), its target ("Reach 1,250" in the score format, D-32), whether it is beaten, and a Play button. Play starts the attempt (22.2). Tapping outside the card or Android back closes it. The card changes nothing.
+- A locked stop opens no card. A short message shows instead ("Locked. Beat the stops before it first.") and disappears by itself. No sound.
+
+**Progress.** The map shows "N of 30", N being how many stops are beaten ("12 of 30"). It starts "0 of 30".
+
+**All 30 beaten.** The Next marker goes away and the map shows "All 30 beaten" in its place. Every stop stays playable. Nothing else is given; no reward is added (an idea for Bart's list, not a rule).
+
+**Reached from.** The splash button CHALLENGES, and the Map choice on the challenge win and loss screens and in a challenge's Pause. Back on the map returns to the splash. The map opens with the Next stop in view. It changes nothing by itself, it is not part of any run, and it never touches the standard run.
+
+### 22.5 Entry points, Home and Pause (D-56)
+
+Bart's brief says the splash screen has Play, Info and About and the coffee button. The DM asked for two more entries and a way back to the splash from a run, because a player in a run could otherwise never reach the map or the list without ending the run or closing the app.
+
+**D-56. The splash.** Five buttons in this order, then the coffee button (15.4):
+
+| Order | Button | Does |
+|---|---|---|
+| 1 | PLAY | Continues the saved run, or starts a new one (D-47). |
+| 2 | CHALLENGES | Opens the map (D-55). |
+| 3 | HIGH SCORES | Opens the high score list (D-51). |
+| 4 | INFO | Opens the INFO guide (D-44). |
+| 5 | ABOUT | Opens About. |
+
+**Pause in a standard run** shows, in this order: Resume, New game, Home, Info, Settings, and the Buy me a coffee row. It keeps every rule it had (D-34, 13.1, 15.5) and gains Home.
+
+**Home, in a standard run's Pause.**
+
+- It shows the splash. It needs no confirmation, because nothing is lost.
+- The run is saved at that moment, as when the app is paused (15.1), and it stays in progress. It is not ended, so it does not enter the high score list (11.9), and nothing in the run changes: board, score, Undo snapshot, stars, free boosters, peak score and records stay exactly as they were.
+- On the splash, Best Score and Best Tile show their current values (the run's live Best Score update has already happened, D-16).
+- PLAY continues that run exactly as it does after a launch: the saved board, score and Undo snapshot, the stars and free boosters, and then the move check, which opens the no moves offer if the board has none. The play screen shows the run itself, not Pause. A drag and targeting were cancelled when Pause opened (6.5, 13.1) and are not restored.
+- From the splash the player can open CHALLENGES, HIGH SCORES, INFO, About and Settings, play challenges, and come back with PLAY. A challenge never reads or changes the saved run (22.2).
+- Android back on the splash quits the app as it does today (D-47). The run stays saved, and the next launch's splash and PLAY work as above.
+- Home is not shown on the end of run screen (it has its own button for the splash, 12.3), and it is not in a challenge's Pause.
+
+**Pause in a challenge** shows, in this order: Resume, Restart, Map, Info, Settings, and the Buy me a coffee row (22.2). Android back on the challenge play screen does what it does on the standard play screen.
+
+Worked examples:
+
+| # | Situation | Result |
+|---|---|---|
+| NV1 | A run at score 12,400, Undo enabled, 1 free booster held. Pause, then Home. | The splash, with Best Score and Best Tile as they are. PLAY opens the play screen with the same board, score 12,400, Undo enabled at the same cost and every booster reading Free. |
+| NV2 | After NV1 the player taps HIGH SCORES. | The list, with the run as a "Now playing" row (11.9). Back returns to the splash. |
+| NV3 | After NV1 the player taps CHALLENGES, plays stop 1 and wins, then taps Map and back. | The splash. The saved run is unchanged: PLAY gives the NV1 state. Stop 1 is beaten. |
+| NV4 | In a challenge at move 2 of 5, the player opens Pause and taps Restart. | The attempt starts again: the start board, score 0, 5 moves left, queue positions 0. The map still shows the stop as it was. |
+| NV5 | The same, the player taps Map instead. | The attempt is dropped. The map shows. Tapping the stop again starts it from the beginning. |
+| NV6 | NV1, then the app is swiped away from recent apps while the splash shows. | The next launch shows the splash. PLAY opens the run as in NV1. |
+| NV7 | The player has no saved run and taps CHALLENGES. | The map shows. No run is created. Back returns to the splash, where PLAY starts a new run as before. |
 

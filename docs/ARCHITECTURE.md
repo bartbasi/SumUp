@@ -1,6 +1,6 @@
 # SumUp: Architecture
 
-Owner: Development Manager. Status: Phase 2 contract, 2026-10-11. Extended 2026-10-13 for stars and free boosters (GDD D-45, D-46), the save format 2 run file, How to play (D-44), About, and the SEC-01 move check. Extended 2026-10-14 for the splash screen and Info (GDD D-47, D-44).
+Owner: Development Manager. Status: Phase 2 contract, 2026-10-11. Extended 2026-10-13 for stars and free boosters (GDD D-45, D-46), the save format 2 run file, How to play (D-44), About, and the SEC-01 move check. Extended 2026-10-14 for the splash screen and Info (GDD D-47, D-44). Extended 2026-12-05 for version 2 (section 18).
 
 This is the contract every agent builds against in Phase 3. It names every class each area exposes, every public method and signal with its arguments, the data model, the save format, and how skins and the theme are read. If you need something here changed, stop and ask the Development Manager. Do not change another area's code, and do not invent a public method another area must call.
 
@@ -980,3 +980,424 @@ The run stays format 2 and the profile format 1, because they already store expo
 - SkinTileView gains `func set_label_shown(shown: bool) -> void` (default true). When false the skin draws the tile's shape, fill, lip, rim and glow with no label. Used by the clear notice mini tiles, which draw a label only when it has 3 characters or fewer (DESIGN_SYSTEM 4.7, 14.1). Every other tile view keeps the default.
 - BoosterRules: `cost_basis` and `cost` return exponents; `charge` returns a `BigNum` (zero while a free booster is held, else `pow2(cost)`). `GameSession.preview_value` returns an exponent.
 - Screens: `GameScreen.shown_score()` returns a BigNum (null before the first score); `OfferPanel.show_offer(statuses, score: BigNum)`; TH21's Info "example" and "result" hold exponents.
+
+## 18. Version 2 (2026-12-05)
+
+Bart asked for a chain bonus with visible rewards, a high score list, challenges and a map (CLAUDE.md, 2026-12-05). The rules are GDD D-48 to D-57 (sections 11.6 to 11.9, 13.9, 15.1, 15.4, 22). This section is the contract for them. It adds to every earlier section and overrides the lines it names. Everything not named here stays as it is. Tile values are exponents and scores are BigNum, as in section 17.
+
+### 18.1 Core (src/core/, core-logic-dev)
+
+**GameConfig** gains the section 18 tunables of the GDD:
+
+```gdscript
+var chain_bonus_step_tiles: int = 4                 # CHAIN_BONUS_STEP_TILES
+var length_bonus_percent: PackedInt32Array = PackedInt32Array([0, 10, 16, 20, 23, 26, 28, 30, 32, 33, 35])   # by step; a step past the end uses the last value
+var variety_bonus_percent: PackedInt32Array = PackedInt32Array([5, 8, 10, 12, 13, 14, 15])   # for 3, 4, ... different values; more uses the last value; fewer than 3 is 0
+var star_chain_length: int = 8                      # STAR_CHAIN_LENGTH
+var free_booster_chain_length: int = 16             # FREE_BOOSTER_CHAIN_LENGTH
+var chain_stars_max: int = 1000000                  # CHAIN_STARS_MAX
+var high_score_rows: int = 10                       # HIGH_SCORE_ROWS
+var next_tiles_shown: int = 3                       # NEXT_TILES_SHOWN
+var map_open_ahead: int = 3                         # MAP_OPEN_AHEAD
+func copy() -> GameConfig                           # a deep copy; a challenge plays on a copy with its own rows
+```
+
+**BigNum** gains `func times_int(factor: int) -> BigNum` (factor 0 or more) and `func div_int(divisor: int) -> BigNum` (divisor 1 or more, rounded down). The bonus needs both.
+
+**ChainReward** (src/core/chain_reward.gd). What a chain earns beyond its sum, for a chain in progress or a committed one (TH25, TH26). Plain data.
+
+```gdscript
+class_name ChainReward extends RefCounted
+var length: int = 0             # tiles
+var step: int = 0               # length / chain_bonus_step_tiles, rounded down
+var variety: int = 0            # different values
+var length_share: int = 0       # percent
+var variety_share: int = 0      # percent
+var sum: BigNum                 # the chain's sum; the merge result comes from this alone
+var bonus: BigNum               # (sum x share + 50) / 100
+var points: BigNum              # sum + bonus
+var level: int = 0              # D-49 reward level: 0 for step 0, then 1 to 5 (step 5 and up is level 5)
+var mix: int = 0                # variety when it is 3 or more, else 0 ("Mix of N")
+var star: bool = false          # D-50: earns (or would earn) a chain star. Always false in a challenge.
+var free_booster: bool = false  # D-50: earns (or would earn) a chain free booster. Always false in a challenge.
+```
+
+**ChainBonus** (src/core/chain_bonus.gd). All static, pure.
+
+```gdscript
+class_name ChainBonus extends RefCounted
+static func step(length: int, config: GameConfig) -> int
+static func variety(values: PackedInt64Array) -> int
+static func length_share(step: int, config: GameConfig) -> int
+static func variety_share(variety: int, config: GameConfig) -> int
+static func bonus_of(sum: BigNum, share: int) -> BigNum             # TH25: the formula on its own
+static func points(values: PackedInt64Array, config: GameConfig) -> BigNum   # sum + bonus; the fit tests use this
+## The whole reward. earns_stars is true in the standard game and false in a challenge. At the chain star cap
+## (chain_stars >= chain_stars_max) the caller clears star and free_booster.
+static func reward(values: PackedInt64Array, config: GameConfig, earns_stars: bool) -> ChainReward
+```
+
+The words (Nice, Great and so on) are copy, not rules: they live in the design area's copy, keyed by `level`.
+
+**The fit test** (section 17) measures points, not the sum, in `can_join`, `step_chain`, `joinable_cells`, `is_valid_chain` and `commit_chain`. `pair_fits` and `has_valid_move` do not change: a pair has no bonus. No signature changes.
+
+**RunState** gains (all saved, section 18.5):
+
+```gdscript
+var chain_stars: int = 0          # D-50 C
+var chain_free: int = 0           # D-50 F
+var peak_score: BigNum            # D-51: the highest score this run reached; never below score
+var snapshot_star: int = 0        # D-50: the chain star the snapshot's chain earned (0 or 1)
+var snapshot_free: int = 0        # D-50: its chain free booster (0 or 1)
+```
+
+`create()` takes them as further optional arguments after `best_at_start`, in the order `chain_stars, chain_free, peak_score, snapshot_star, snapshot_free`; a null `peak_score` means the score. `copy()` and `equals()` cover them. `snapshot_points` now holds the chain's points, bonus included.
+
+**CoreRules.** `stars(run_highest, config)` and `free_earned(run_highest, config)` keep their meaning: the D-45 stars alone and what those alone earn. New:
+
+```gdscript
+static func total_stars(state: RunState, config: GameConfig) -> int          # S = D-45 stars + chain_stars
+static func free_earned_total(state: RunState, config: GameConfig) -> int    # E = S / stars_per_free_booster, rounded down, + chain_free
+```
+
+`free_held(state, config)` becomes `free_earned_total` minus `free_used`.
+
+**MoveResult** gains:
+
+```gdscript
+var reward: ChainReward = null        # an accepted chain's reward, in both modes; null otherwise. points equals reward.points.
+var chain_stars_earned: int = 0       # D-50: 0 or 1
+var chain_free_earned: int = 0        # D-50: 0 or 1
+var moves_left: int = -1              # a challenge move: moves left after it. -1 in the standard game.
+var drop_positions: PackedInt32Array  # a challenge move: every column's queue position after it. Empty in the standard game.
+```
+
+`stars_earned` is now every star the move earned (S after minus S before) and `free_earned` every free booster (E after minus E before). For an Undo both are 0; the HUD reads the lower totals on `status_changed`. In a challenge move, `spawn_cells` and `spawn_values` list the drops column by column, the lowest landing cell first, which is the order they left the queue.
+
+**RunRules.** `commit_chain` works out the reward, adds `reward.points`, stores the grants in the snapshot and adds the chain star and chain free booster (D-50, none at the cap). `update_records` also raises `peak_score` (every move, boosters included) and sets the new MoveResult counts. `settle` is split so a challenge can reuse gravity:
+
+```gdscript
+static func gravity(state: RunState, result: MoveResult, config: GameConfig) -> void   # step 5 alone, recorded in result
+```
+
+`settle` is `gravity` plus the random fill, as before.
+
+**Records.** `update_from(state)` takes the larger of Best Score and `state.peak_score` (GDD 15.1; for a run saved before version 2 the two are equal).
+
+**RunSummary** gains `peak_score: BigNum` (set by GameSession) and `list_place: int = 0` (set by the App after the run entered the list: 1 to 10, or 0).
+
+**HighScores** (src/core/high_scores.gd). The list and its rules (D-51, TH27). No files, no clock: the caller passes the date.
+
+```gdscript
+class_name HighScoreRow extends RefCounted
+var score: BigNum
+var tile: int = 0               # exponent; 0 for the seeded row
+var date: String = ""           # "YYYY-MM-DD"; "" for the seeded row and the live row
+var live: bool = false          # the "Now playing" row; never stored
+
+class_name HighScores extends RefCounted
+var rows: Array[HighScoreRow] = []                                  # stored rows, best first
+## A run enters the list. Returns its place (1 to high_score_rows) or 0 when it did not enter.
+## A peak equal to the seeded row's score replaces that row.
+func submit(peak_score: BigNum, tile: int, date: String, config: GameConfig) -> int
+func seed_from(best_score: BigNum) -> void                          # a profile with no list: one seeded row, or none when Best Score is 0
+## The rows the list screen shows: the stored rows plus, when live is not null, its "Now playing" row at its rank, cut to high_score_rows.
+func shown_rows(live: RunState, config: GameConfig) -> Array[HighScoreRow]
+func copy() -> HighScores
+func equals(other: HighScores) -> bool
+## The save check of GDD 15.1 for a whole list, given the loaded records. False drops the list.
+static func is_valid(rows: Array[HighScoreRow], records: Records, config: GameConfig) -> bool
+static func is_real_date(text: String) -> bool                      # "YYYY-MM-DD", year 2000 to 9999, a real day
+```
+
+**Challenges** (D-52 to D-55).
+
+```gdscript
+class_name ChallengeDef extends RefCounted          # src/core/challenge_def.gd: one challenge, fixed data
+var stop: int = 0                                   # 1 to 30
+var tier: int = 0
+var moves: int = 0
+var target: BigNum
+var columns: int = 5
+var rows: int = 0
+var cells: PackedInt64Array                         # the start board, exponents
+var queues: Array[PackedInt64Array] = []            # one per column, exponents
+var line: Array[PackedInt32Array] = []              # the recorded winning line: one chain per entry, as cell indexes in drag order
+func line_chain(index: int) -> Array[Vector2i]
+func is_valid() -> bool                             # the shape rules of D-52 (4 to 8 rows, full board with a valid move, 5 queues of 1 or more)
+func config_for(base: GameConfig) -> GameConfig     # a copy of base with this challenge's rows
+
+class_name ChallengeCatalog extends RefCounted      # src/core/challenge_catalog.gd: the shipped 30 (TH29)
+static func count() -> int
+static func get_def(stop: int) -> ChallengeDef      # null outside 1 to count()
+static func test_def() -> ChallengeDef              # CHX of GDD 22.1, for tests in every area
+
+class_name ChallengeState extends RefCounted        # src/core/challenge_state.gd: one attempt (TH28). Never saved.
+enum Status { PLAYING, WON, LOST_OUT_OF_MOVES, LOST_NO_MOVES }
+var def: ChallengeDef
+var run: RunState                                   # the board and the score; nothing else in it is used
+var moves_left: int = 0
+var positions: PackedInt32Array                     # per column: tiles dropped so far, modulo the queue length
+var status: Status = Status.PLAYING
+func next_tiles(column: int, count: int) -> PackedInt64Array   # the next count tiles of that column's queue, the next to drop first, wrapping
+
+class_name ChallengeRules extends RefCounted        # src/core/challenge_rules.gd
+static func start(def: ChallengeDef) -> ChallengeState
+## D-53 steps 1 to 6. Refuses (&"invalid_chain", or &"not_now" when the attempt is over) and changes nothing.
+## config is def.config_for(the game's config). Uses no random numbers and touches no records.
+static func commit_chain(attempt: ChallengeState, chain: Array[Vector2i], config: GameConfig) -> MoveResult
+
+class_name ChallengeProgress extends RefCounted     # src/core/challenge_progress.gd: the beaten list (D-55, TH30)
+enum StopState { BEATEN, NEXT, OPEN, LOCKED }
+func is_beaten(stop: int) -> bool
+func mark_beaten(stop: int) -> bool                 # true when it was not beaten before
+func beaten() -> PackedInt32Array                   # ascending
+func beaten_count() -> int
+func next_stop(count: int) -> int                   # the lowest unbeaten stop, 0 when all are beaten
+func state_of(stop: int, count: int, config: GameConfig) -> StopState
+func set_beaten(stops: PackedInt32Array) -> void    # for loading and tests; the caller checked is_reachable
+func copy() -> ChallengeProgress
+## The save check of GDD 15.1: numbers 1 to count, no repeats, each with at most map_open_ahead unbeaten stops before it.
+static func is_reachable(stops: PackedInt32Array, count: int, config: GameConfig) -> bool
+```
+
+**The solver and the generator** live in `tools/challenges/` (core-logic-dev, granted in CLAUDE.md) and are never exported. They use preload, no class names. The generator writes the 30 definitions as code in src/core/ (read by ChallengeCatalog); the solver's measures for every shipped stop go in a report under `tools/challenges/`. tests/core/ replays every recorded line and runs the quick checks on every stop in the normal suite; the slow measures (exact OPT for 5 moves, the 10,000 playouts) run from a separate command in `tools/challenges/`, named in its README, so the suite stays fast.
+
+### 18.2 Boosters and sessions (src/boosters/, boosters-dev)
+
+**BoosterRules.** Undo follows D-50: it restores as before, takes back the snapshot's grants (`chain_stars`, `chain_free`), and then caps `free_used` at the new total earned. `charge(&"undo", ...)` and `usability` follow the "held minus r" rule: Undo is free only when a free booster would still be held after the grants are taken back. Every booster raises nothing, but `apply` still runs `update_records`, so `peak_score` has one definition.
+
+**GameSession** gains:
+
+```gdscript
+func is_challenge() -> bool                              # false here
+func chain_reward(chain: Array[Vector2i]) -> ChainReward # D-49 before the lift: null for fewer than 2 tiles or a list the joining rule would not build
+func suspend() -> RunState                               # D-56 Home: a copy of the run in progress (null when there is none), then phase NONE with an empty state. Emits what leaving the flow emits, then status_changed. Never save_requested.
+```
+
+`stars()` returns S (D-50). The RunSummary carries `peak_score`. `resume()` gives a state with no `peak_score` its score.
+
+**ChallengeSession** (src/boosters/challenge_session.gd). A GameSession that plays one challenge attempt, so BoardController and the screens drive it through the same methods and signals.
+
+```gdscript
+class_name ChallengeSession extends GameSession
+signal challenge_ended(status: ChallengeState.Status)    # after the view showed the last move: WON or one of the two losses
+
+func start_challenge(def: ChallengeDef) -> void          # a fresh attempt; emits run_started (every cell a spawn) and status_changed
+func restart() -> void                                   # the same challenge from its start (D-53 Tries)
+func leave() -> void                                     # drops the attempt: phase NONE, no signal but what leaving the flow emits
+func definition() -> ChallengeDef                        # null with no attempt
+func attempt() -> ChallengeState                         # read only outside this class
+func moves_left() -> int
+func target() -> BigNum
+func next_tiles(column: int) -> PackedInt64Array         # config.next_tiles_shown tiles, the next to drop first
+```
+
+How it differs from GameSession:
+
+- `config` is `def.config_for(...)`, so the board has the challenge's rows. `state` is the attempt's `run`, so everything that reads `session.state.cells` and `session.state.score` works. `records` is a private Records that nothing saves.
+- `is_challenge()` is true. `start_new_run()`, `resume()` and `suspend()` do nothing (`suspend` returns null). `press_booster` and `tap_cell` return null. `booster_statuses()` is empty. `stars()` and `free_held()` are 0. Phases are NONE, PLAYING and ENDED only.
+- `commit_chain` goes through `ChallengeRules.commit_chain`, then emits `move_resolved` and `status_changed`. A move that wins also emits `save_requested`, once, before any of it shows: the App marks the stop beaten and saves the profile on it, and the board's show gate holds the move until that is on disk (D-57). No other challenge move emits `save_requested`.
+- `chain_reward` never sets `star` or `free_booster`.
+- `move_shown()` clears the waiting flag. If the attempt is over, the phase becomes ENDED and `challenge_ended` is emitted; otherwise play goes on. `run_ended` and `offer_changed` are never emitted. `MoveResult.run_ends` is set on the move that ends the attempt.
+
+### 18.3 Skins (src/skins/, tile-board-artist)
+
+SkinBoardView gains two methods, implemented by every skin (DESIGN_SYSTEM.md gives the look per level):
+
+```gdscript
+## D-49 before the lift. The chain line and the chain's tiles show the level the chain has reached (0 to 5)
+## and whether it is a Mix (mix is 0, or 3 and up). The view plays the short cue itself when level rises.
+func set_chain_reward(level: int, mix: int) -> void
+## D-49 after the lift: the board's part of the reward for a chain of level 1 or more. Starts at once, over the
+## merge. Returns its length in seconds, for tests. The controller never waits for it, so it never holds input.
+func play_reward(reward: ChainReward, chain: Array[Vector2i], result_cell: Vector2i) -> float
+```
+
+New tokens (colors, numbers, motion names) are listed in DESIGN_SYSTEM.md's version 2 section and added to the schema in `src/skins/skin.gd`, so `validate()` covers them. Board views already take any row count; a challenge uses 5 or 6 rows (4 to 8 allowed).
+
+### 18.4 Theme and components (src/design/, ui-motion-artist)
+
+New components, one per skin on a shared base, made only through UiKit:
+
+```gdscript
+static func make_reward(skin: SkinData) -> SkinReward
+static func make_challenge_hud(skin: SkinData) -> SkinChallengeHud
+static func make_next_tiles(skin: SkinData) -> SkinNextTiles
+static func make_map_view(skin: SkinData) -> SkinMapView
+
+## D-49. The words, bonus points, Mix of N and the star and free booster marks, before and after the lift.
+## One overlay over the play screen. Never blocks input. Places itself from the rects it is given, per skin.
+class_name SkinReward extends Control
+func setup(skin: SkinData) -> void
+func set_areas(board_rect: Rect2, hud_rect: Rect2) -> void    # global rects; call again on every layout
+func show_progress(reward: ChainReward) -> void               # while dragging; null, or a reward of level 0 with no mix, hides it
+func play(reward: ChainReward) -> float                       # after the lift, for level 1 and up; returns its length
+func shown_text() -> PackedStringArray                        # TH26: the lines showing now ("Great +5", "Mix of 3", "+1 star", "Free booster")
+static func word(level: int) -> String                        # TH26: "" for 0, then Nice, Great, Superb, Amazing, Incredible
+
+## D-53. The challenge play screen's top: which challenge, the score, the target, the moves left, and Pause.
+class_name SkinChallengeHud extends Control
+signal pause_pressed()
+func setup(skin: SkinData) -> void
+func set_challenge(stop: int, count: int, moves: int, target: BigNum) -> void
+func set_progress(score: BigNum, moves_left: int) -> void
+func score_label() -> Label                                   # for Motion.count_up
+func preferred_height() -> float
+
+## D-52. The next tiles of every column, lined up with the board's columns, the next to drop nearest the board.
+class_name SkinNextTiles extends Control
+func setup(skin: SkinData, columns: int, shown: int) -> void
+func set_columns(first_center_x: float, pitch_x: float) -> void   # local x of column 0's center and the column pitch, from the board view
+func set_tiles(tiles: Array[PackedInt64Array]) -> void        # one array per column, the next to drop first; at rest
+func play_advance(tiles: Array[PackedInt64Array], taken: PackedInt32Array) -> float   # after a move: taken[c] tiles left column c toward the board; ends showing tiles
+func shown_tiles() -> Array[PackedInt64Array]                 # TH28
+func preferred_height(width: float) -> float
+
+## D-55. The winding path and its 30 stops. Tall; MapScreen scrolls it.
+class_name SkinMapView extends Control
+signal stop_pressed(stop: int)                                # any stop, locked ones too; the screen decides what a tap does
+func setup(skin: SkinData, moves: PackedInt32Array) -> void   # moves[i] is stop i + 1's move limit
+func set_states(states: PackedInt32Array) -> void             # ChallengeProgress.StopState per stop
+func stop_center(stop: int) -> Vector2                        # local, for scrolling the Next stop into view
+func preferred_height(width: float) -> float
+```
+
+SkinHud does not change shape: `set_stars` now gets S, and the after lift reward shows through SkinReward, which the screen places over the HUD and board. The clear notice stays. New icon names, Theme type variations and copy are listed in DESIGN_SYSTEM.md's version 2 section and added to `SkinIcon.ICON_NAMES` and `build_theme`.
+
+### 18.5 Save (src/save/, ui-systems-dev)
+
+**Run file, format 3.** Format 2 plus `chain_stars`, `chain_free`, `peak_score` (a digit string) and, inside a non null `snapshot`, `star` and `free` (0 or 1). Formats 1 and 2 still load, with exactly their own keys: chain counts 0, `peak_score` equal to the score, no grants (GDD D-57). The checks are GDD 15.1, D-57: the new limit on `free_used` uses `CoreRules.free_earned_total`.
+
+```json
+{
+  "format": 3, "columns": 5, "rows": 8, "cells": ["... 40 exponents ..."],
+  "score": "41286", "run_highest": 11, "free_used": 0, "best_at_start": "38500",
+  "chain_stars": 2, "chain_free": 0, "peak_score": "41286",
+  "snapshot": {"cells": ["..."], "points": "118", "star": 1, "free": 1}
+}
+```
+
+**Profile, format 2.** Format 1 plus two keys. A format 1 profile still loads: the list is seeded from Best Score and nothing is beaten.
+
+```json
+{
+  "format": 2,
+  "settings": {"sound_on": true, "skin": "gumdrop"},
+  "records": {"best_score": "96520", "best_tile": 12},
+  "high_scores": [{"score": "96520", "tile": 12, "date": "2026-12-05"}, {"score": "50000", "tile": 0, "date": ""}],
+  "challenges": [1, 2, 3, 5]
+}
+```
+
+A list that fails `HighScores.is_valid` is dropped whole and seeded again from Best Score. A beaten list that fails `ChallengeProgress.is_reachable` (with `ChallengeCatalog.count()`) is dropped whole. Each is its own part, like settings and records: one bad part never costs the others.
+
+```gdscript
+static func profile_to_data(settings: Settings, records: Records, high_scores: HighScores, progress: ChallengeProgress) -> Dictionary
+static func data_to_profile(data: Variant, settings: Settings, records: Records, high_scores: HighScores, progress: ChallengeProgress) -> PackedStringArray
+func save_profile(settings: Settings, records: Records, high_scores: HighScores, progress: ChallengeProgress) -> bool
+func queue_profile(settings: Settings, records: Records, high_scores: HighScores, progress: ChallengeProgress) -> bool
+func load_profile(settings: Settings, records: Records, high_scores: HighScores, progress: ChallengeProgress) -> void
+```
+
+All four are required arguments, so no caller can write a profile that silently drops the list. Every other save rule of section 10 holds unchanged (JSON only, ASCII, size cap, atomic writes, newest copy, last good copy, unopenable files).
+
+### 18.6 Board (src/board/, board-input-dev)
+
+- `BoardController.setup` keeps taking a GameSession; a ChallengeSession is one. Nothing in the board may assume 8 rows, boosters or a save.
+- While dragging, after every change of the chain: `view.set_chain_reward(level, mix)` from `session.chain_reward(chain)` (0, 0 when it is null), and the new signal `chain_reward_changed(reward: ChainReward)` (null when there is none). Cleared on commit and cancel.
+- On an accepted chain whose `result.reward.level` is 1 or more, `view.play_reward(result.reward, result.chain, result.result_cell)` starts together with `play_merge`. Its length is not added to the move.
+- Spawns play from `spawn_cells` in the order given, so a challenge's drops need no special case.
+- The click rules do not change (D-36): no new sound.
+
+### 18.7 Screens and flow (src/ui/, scenes/ui/, ui-systems-dev)
+
+```gdscript
+class_name SplashScreen                                    # D-56: Play, Challenges, High scores, Info, About, then coffee
+signal challenges_chosen()
+signal high_scores_chosen()
+
+class_name PausePanel                                      # D-56
+enum Mode { RUN, CHALLENGE }
+signal home_chosen()                                       # RUN
+signal restart_chosen()                                    # CHALLENGE
+signal map_chosen()                                        # CHALLENGE
+func setup(skin: SkinData, mode: Mode = Mode.RUN) -> void  # RUN: Resume, New game, Home, Info, Settings, coffee row. CHALLENGE: Resume, Restart, Map, Info, Settings, coffee row.
+func entries() -> PackedStringArray                        # TH31
+
+class_name MapScreen extends Control                       # D-55; a screen, like the splash
+signal play_chosen(stop: int)                              # Play on a stop's card
+signal closed()
+func setup(skin: SkinData, progress: ChallengeProgress, config: GameConfig) -> void
+func apply_skin(skin: SkinData) -> void
+func refresh() -> void                                     # after a win
+func tap_stop(stop: int) -> void                           # TH30: what a tap on that stop does
+func card_stop() -> int                                    # TH30: the stop whose card is open, 0 for none
+func close_card() -> bool                                  # back: true when a card was open
+func message_text() -> String                              # TH30: the locked message while it shows, else ""
+func progress_text() -> String                             # TH30: "12 of 30", "All 30 beaten"
+
+class_name HighScoresPanel extends Control                 # D-51; a reading screen, read only
+signal closed()
+func setup(skin: SkinData, high_scores: HighScores, live: RunState, config: GameConfig) -> void
+func apply_skin(skin: SkinData) -> void
+func shown_rows() -> Array[PackedStringArray]              # TH27: per row its rank, score, tile and date as shown
+
+class_name ChallengeScreen extends Control                 # D-53: SkinChallengeHud, SkinNextTiles, the board, SkinReward. No booster bar, no coffee button.
+signal pause_requested()
+func setup(session: ChallengeSession, settings: Settings, audio: AudioService, skin: SkinData) -> void
+func apply_skin(skin: SkinData) -> void
+func board() -> BoardController
+func next_tiles() -> SkinNextTiles
+func hud() -> SkinChallengeHud
+
+class_name ChallengeEndPanel extends Control               # D-53: the win and loss screens
+signal next_chosen()
+signal retry_chosen()
+signal map_chosen()
+func setup(skin: SkinData) -> void
+func show_result(status: ChallengeState.Status, stop: int, score: BigNum, target: BigNum, has_next: bool) -> void
+
+class_name GameScreen                                      # gains a SkinReward, fed from the board's chain_reward_changed and move_started
+func reward() -> SkinReward
+
+class_name EndPanel                                        # shows "High score #n" when summary.list_place is 1 or more
+```
+
+The App creates one HighScores, one ChallengeProgress and one ChallengeSession beside the services it already has, and loads the first two with the profile. Test seam: `var today: Callable` returns the local date as "YYYY-MM-DD" (default `Time.get_date_string_from_system()`).
+
+Flow, added to section 11:
+
+13. **Home (D-56).** Pause's Home cancels the drag and targeting, saves the run and the profile at once, takes the run out of the session with `session.suspend()`, holds it as the launch does, and shows the splash. PLAY resumes it through flow 2.
+14. **A run enters the list (D-51).** On `run_ended`, and on New game confirmed while a run is in progress: delete the saved run first, then `high_scores.submit(peak_score, run_highest, today)`, then save the profile. On `run_ended` the place goes into `summary.list_place` for EndPanel. Home never submits.
+15. **High scores.** Opens over the splash, like Info. Its live row is the held run (or none).
+16. **Map.** CHALLENGES on the splash shows MapScreen in place of the splash; back or its close control returns to the splash. A held run stays held and its files are not touched.
+17. **A challenge.** Play on a card shows ChallengeScreen and calls `challenge_session.start_challenge(def)`. Its board's show gate is `save.is_idle`, as for a run. On the challenge session's `save_requested` (a win) the App calls `progress.mark_beaten(stop)` and queues the profile. On `challenge_ended` it opens ChallengeEndPanel: Next challenge starts the stop after this one, Try again restarts, Map calls `leave()` and shows the map. Pause in a challenge uses `PausePanel.Mode.CHALLENGE`: Restart restarts and closes Pause, Map leaves.
+18. **Lifecycle in a challenge.** On app pause, focus loss and close the App cancels the drag and saves the profile. It never writes a run file from a challenge, and a held run is neither read nor written while a challenge is played.
+19. **Back button**, extending flow 10: an open card on the map closes first; on the map, back returns to the splash; on ChallengeScreen, back opens Pause; on ChallengeEndPanel, back goes to the map.
+20. **Skin switch** reaches MapScreen, ChallengeScreen, HighScoresPanel and ChallengeEndPanel through `apply_skin`, like every other screen.
+21. **Info** has 23 sections (IN1 to IN23); `content()` keeps its shape.
+
+The high score list shows dates as day, short month name and year ("5 Dec 2026"). Godot cannot read the phone's own date format, and this form reads the same everywhere.
+
+### 18.8 Test hooks added (GDD section 20)
+
+| Hook | Where |
+|---|---|
+| TH25 chain bonus | `ChainBonus` (every static), `ChainBonus.bonus_of` |
+| TH26 reward information | `ChainReward` from `ChainBonus.reward`, `GameSession.chain_reward`, `MoveResult.reward`, `SkinReward.shown_text`, `SkinReward.word` |
+| TH27 high score list | `HighScores`, `App.today`, `SaveService.set_hold`, `HighScoresPanel.shown_rows` |
+| TH28 challenge session | `ChallengeRules`, `ChallengeState`, `ChallengeSession`, `SkinNextTiles.shown_tiles` |
+| TH29 challenge data and solver | `ChallengeCatalog`, `tools/challenges/` |
+| TH30 map | `ChallengeProgress.state_of`, `MapScreen.tap_stop`, `card_stop`, `message_text`, `progress_text` |
+| TH31 navigation | `SplashScreen` buttons, `PausePanel.entries`, the App's routes |
+
+### 18.9 Order
+
+Built on the `v2` branch in `C:\bart\numbergame`.
+
+1. **Specs:** lead-game-designer (GDD D-48 to D-57, done), then the senior-graphic-designer (DESIGN_SYSTEM.md version 2 section and the artists' briefs) beside wave 2.
+2. **Core, part 1:** core-logic-dev builds 18.1 except the solver, the generator and the 30 stops. `ChallengeCatalog` ships `test_def()` and whatever stops exist; every other area tests against `test_def()`, never against a shipped board.
+3. **Once core part 1 is committed, in parallel:** core-logic-dev (the solver, the generator, the 30 stops, the report), boosters-dev (18.2), ui-systems-dev (18.5 save), platform-dev (version 2.0.0, version code 2), and, once the design system is in, tile-board-artist (18.3) and ui-motion-artist (18.4).
+4. **Once boosters is committed:** board-input-dev (18.6) and ui-systems-dev (18.7).
+5. **Then:** the design review, QA and the security review, with a version 1 profile and run (Bart's fixture in tests/save/fixtures/) loading unchanged.

@@ -12,9 +12,9 @@ SumUp is a number merge puzzle game (same core mechanic as "2248") for Android, 
 - License: GNU GPL version 3 with the section 7 terms in NOTICE (see Bart's decisions below). COPYING is the official text, byte for byte (MD5 1ebbd3e34237af26da5dc08a4e440464). Never edit it.
 - Network: none. No accounts, ads, analytics or leaderboards. Release builds request no Android permissions. The one exception is the Buy Me a Coffee button (2026-10-17), which hands a fixed address to the phone's browser; the game itself never sends or receives anything.
 - Skins: built in only for v1. No import of any kind.
-- Level goals: not in v1. Keep game rules separate from UI so they can be added later, but build nothing for them.
+- Level goals: not in v1. Version 2 adds challenges (see 2026-12-05 below). Keep game rules separate from UI.
 - Boosters are paid from the current run's score. Score can never go below zero.
-- Out of scope: level goals, player-made skins, file import, anything online, ads, in-app purchases, iOS, Windows and Linux builds. Store listing material is in scope since 2026-10-17 (see below).
+- Out of scope: player-made skins, file import, anything online, ads, in-app purchases, iOS, Windows and Linux builds. Store listing material is in scope since 2026-10-17 (see below).
 
 ## Ownership
 
@@ -31,7 +31,7 @@ Each agent edits only what it owns, plus any path its task brief from the DM exp
 | docs/store/graphics/ | senior-graphic-designer |
 | docs/reviews/qa-*.md | qa-reviewer |
 | docs/reviews/security-*.md | security-reviewer |
-| src/core/, tests/core/ | core-logic-dev |
+| src/core/, tests/core/, tools/challenges/ (the challenge solver and generator) | core-logic-dev |
 | src/board/, scenes/board/, tests/board/ | board-input-dev |
 | src/boosters/, scenes/boosters/, tests/boosters/ | boosters-dev |
 | src/ui/, src/save/, scenes/ui/, tests/ui/, tests/save/ | ui-systems-dev |
@@ -76,6 +76,12 @@ Autoload and input map entries in project.godot are added by the DM during integ
 - 2026-10-23: Credits fixed, as the DM recommended. About's Licenses text no longer counts the terms (it said "two" after NOTICE grew to three): "...version 3, with additional terms (see the SumUp license below). Any work based on SumUp keeps its attribution, and changed versions are marked as changed. SumUp comes with no warranty." The row reads "GNU GPL version 3, added terms". The libraries the Android build adds (AndroidX, the Kotlin standard library, kotlinx.coroutines, JetBrains Java Annotations, all Apache 2.0, and LLVM libc++, Apache 2.0 with LLVM exceptions) are credited in NOTICE, README and the Godot Engine license view in About, under "Android libraries". Check the APK's contents against these credits before every release.
 - 2026-10-13: Bart approved the About and license wording in DESIGN_SYSTEM.md 7.10 as written. On his Fold5 cover screen the camera hole does not cover the score (QA's Q2), so nothing changes for it.
 - 2026-11-06: package renamed to io.github.bartbasi.sumup before the first Play upload (Bart approved). Bart also approved release signing (an upload key kept outside the repo, see docs/release.md) and the Play upload, which he does in Play Console himself.
+- 2026-12-05: Version 2, at Bart's request, built on the `v2` branch. Four additions.
+  - Chain bonus. Longer chains score extra points, in steps at 4, 8, 12, 16, 20, 24, 28 tiles and so on, growing logarithmically. A chain of at least 4 tiles that joins more than 2 different numbers gets a further bonus, and more different numbers score higher. A chain of 8 or more tiles earns a star, and a chain of 16 or more also earns a free booster use (Bart chose "at 8 and 16", not "at 9 and 17"). The game rewards good chains visibly, and the reward grows with the chain.
+  - High score list. The DM reads this as a list of the best runs on this phone. The no network decision stands: no online leaderboard.
+  - Challenges, beside the standard game. Short puzzles of 3, 5 or 10 moves in which the player must reach a set score. The tiles that drop in are fixed, never random, and a Next row shows them in order (Bart's choice), so a challenge can be solved by thinking it through. They are built to be hard. Version 2 ships 30: 10 of each length. A solver proves each one can be beaten.
+  - Map. A winding path with one stop per challenge (Bart's choice). Beaten stops light up, the next one is marked, and tapping a stop plays that challenge. The standard game keeps its stars and records as they are.
+  - Bart's standard run, records and settings must carry over unchanged. Version 2 is version name 2.0.0, version code 2.
 
 ## Rules for every session and agent
 
