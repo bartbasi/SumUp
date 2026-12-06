@@ -120,3 +120,19 @@ On 2026-10-13, after the additions were built (branch `additions`, commit ff167c
 On 2026-10-14, for the splash screen, Info and the source code line (commit 5a1f944 and its QA fixes): the command lists the same 53 files as on 2026-10-13 (18 `docs/design/*.png`, 30 `docs/design/additions/*.png`, four `launcher/*.png`, `src/design/fonts/Outfit[wght].ttf`), nothing else, and there is no addons folder. The splash, its sum row, the drawn wordmark, Info with its example rows and booster icons, About's source code line and the end screen's Home are all drawn in code, as section 3 lists. They add no image, sound or font file and no third party file: the only third party files are still Outfit[wght].ttf, OFL.txt and COPYING (section 1). No mockups were made for this round, so docs/design/ gained no captures.
 
 On 2026-10-17, for the store graphics: before they are committed, the command lists 18 `docs/design/*.png`, 33 `docs/design/additions/*.png`, four `launcher/*.png` and `src/design/fonts/Outfit[wght].ttf`, and there is no addons folder. Once committed it also lists the nine `docs/store/graphics/*.png` (section 5), all made in code. The launcher icon tool rewrote launcher/ with byte for byte the same files. No third party file was added.
+
+## 7. Version 2 (2026-12-05)
+
+All new visuals are made in code. No image, audio or font file, and no third party file, is added.
+
+| Visual | Made by (file) | Notes |
+|---|---|---|
+| Chain line and tile levels 1 to 5, the cue | src/skins/ board views (tile-board-artist) | `_draw`, CPUParticles2D, Tweens |
+| Reward burst on the board (dots, rings, frames, rules, sparks, wash) | src/skins/ board views | no shader |
+| Reward lane | src/design/ SkinReward (ui-motion-artist) | StyleBoxFlat and Label |
+| Challenge HUD, next tiles, map, stops | src/design/ SkinChallengeHud, SkinNextTiles, SkinMapView | `_draw` |
+| Icons lock, tick, map, trophy, retry, next | src/design/ icon drawing | `_draw` |
+| Win stamp and burst | src/design/ (contract change request) | `_draw` |
+| Version 2 token data and checks | tools/v2_spec.gd, tools/reward_check.gd, tools/contrast_check.gd, tools/label_check.gd | designer |
+
+Confirmation: no third party file added. Outfit[wght].ttf, OFL.txt and COPYING remain the only third party files.

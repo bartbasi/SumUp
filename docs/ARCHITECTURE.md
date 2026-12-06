@@ -1225,6 +1225,7 @@ static func make_reward(skin: SkinData) -> SkinReward
 static func make_challenge_hud(skin: SkinData) -> SkinChallengeHud
 static func make_next_tiles(skin: SkinData) -> SkinNextTiles
 static func make_map_view(skin: SkinData) -> SkinMapView
+static func make_win_stamp(skin: SkinData) -> SkinWinStamp
 
 ## D-49. The words, bonus points, Mix of N and the star and free booster marks, before and after the lift.
 ## One overlay over the play screen. Never blocks input. Places itself from the rects it is given, per skin.
@@ -1242,6 +1243,8 @@ signal pause_pressed()
 func setup(skin: SkinData) -> void
 func set_challenge(stop: int, count: int, moves: int, target: BigNum) -> void
 func set_progress(score: BigNum, moves_left: int) -> void
+func set_context(text: String, highlight: bool) -> void       # as SkinHud: a skin with no context row ignores it
+func preview_slot() -> Control                                # as SkinHud: where the screen puts the merge preview tile; null when the skin previews on the board
 func score_label() -> Label                                   # for Motion.count_up
 func preferred_height() -> float
 
@@ -1261,6 +1264,11 @@ func setup(skin: SkinData, moves: PackedInt32Array) -> void   # moves[i] is stop
 func set_states(states: PackedInt32Array) -> void             # ChallengeProgress.StopState per stop
 func stop_center(stop: int) -> Vector2                        # local, for scrolling the Next stop into view
 func preferred_height(width: float) -> float
+
+## DESIGN_SYSTEM.md 15.7. The stamp and burst of the "Challenge beaten" panel. Never blocks input.
+class_name SkinWinStamp extends Control
+func setup(skin: SkinData) -> void
+func play() -> float                                          # plays once; returns its length
 ```
 
 SkinHud does not change shape: `set_stars` now gets S, and the after lift reward shows through SkinReward, which the screen places over the HUD and board. The clear notice stays. New icon names, Theme type variations and copy are listed in DESIGN_SYSTEM.md's version 2 section and added to `SkinIcon.ICON_NAMES` and `build_theme`.

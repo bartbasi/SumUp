@@ -34,6 +34,14 @@ extends SceneTree
 ##   - three letters (past about 2^6800, only a tampered save): fit only.
 ## Every label must fit within label_fit of the side.
 ##
+## 5. Version 2 (DESIGN_SYSTEM.md 15, 2026-12-05): every reward line fits the
+##    content column at the smallest width (the word and its bonus, Mix of N,
+##    "+1 star", "Free booster"), the challenge HUD lines, the splash's half
+##    width buttons, a high score row, the map's stop labels and the locked
+##    message, the win and loss panel lines, and the end of run badge row. The
+##    new numbers come from the skin when it has them, else from
+##    tools/v2_spec.gd.
+##
 ## Exits with code 0 when every check passes and 1 otherwise.
 ##
 ## Slate's system font resolves to Segoe UI here (Windows). Roboto, the
@@ -42,6 +50,7 @@ extends SceneTree
 ## holds on Android too.
 
 const NumberApi: GDScript = preload("res://tools/number_api.gd")
+const V2Spec: GDScript = preload("res://tools/v2_spec.gd")
 
 ## GDD section 18: MIN_LABEL_DIGIT_HEIGHT_DP.
 const MIN_DIGIT_DP: float = 12.0
@@ -230,6 +239,7 @@ func _check_skin(skin_id: StringName, game_labels: Dictionary[String, PackedStri
 		all_costs.append_array(worst[kind])
 	_check_costs(skin, all_costs)
 	_check_scores(skin)
+	_check_v2(skin)
 
 
 ## Kinds in reading order: by length, then by letters.
@@ -447,3 +457,172 @@ func _digit_height(font: Font) -> float:
 			return 0.0
 		shortest = minf(shortest, best)
 	return shortest
+
+
+# --- Version 2 (DESIGN_SYSTEM.md 15) -------------------------------------
+
+## The role each skin sets the reward word in (15.4).
+const REWARD_WORD_ROLE: Dictionary[StringName, StringName] = {
+	&"gumdrop": &"title",
+	&"slate": &"label",
+	&"nova": &"body",
+}
+## The step a level 5 chain reaches at most, where the word is at its cap.
+const REWARD_TOP_STEP: int = 10
+## The longest Mix of N: a chain of 40 tiles holds at most 40 different values,
+## and in real play far fewer. Two digits.
+const MIX_DIGITS: String = "88"
+const MONTHS: PackedStringArray = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+## Largest target a challenge shows, as a score: seven digits with commas.
+const TARGET_TEXT: String = "9,999,999"
+
+
+func _v2_num(skin: SkinData, name: String) -> float:
+	if skin.numbers.has(StringName(name)):
+		return skin.numbers[StringName(name)]
+	return float(V2Spec.numbers(String(skin.id)).get(name, 0.0))
+
+
+func _width(font: Font, text: String, size: int) -> float:
+	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
+## Every version 2 line against the 1080 px canvas, the narrowest every phone
+## gets (2.1).
+func _check_v2(skin: SkinData) -> void:
+	var margin: float = skin.num(&"board_margin")
+	var content: float = CANVAS_WIDTH - margin * 2.0
+	var space_xs: float = skin.num(&"space_xs")
+	var space_s: float = skin.num(&"space_s")
+	var space_m: float = skin.num(&"space_m")
+	var body: Font = skin.font(&"body")
+	var body_size: int = skin.font_size(&"body")
+	var label: Font = skin.font(&"label")
+	var label_size: int = skin.font_size(&"label")
+	print(" Version 2 lines (DESIGN_SYSTEM.md 15), content column %d px:" % roundi(content))
+
+	# The reward lane (15.4). The bonus is a score: the widest bonus is 10 digits,
+	# commas and two letters; the real one of GDD CB8 is "220,496,237B".
+	var word_font: Font = skin.font(REWARD_WORD_ROLE[skin.id])
+	var word_cap: int = roundi(_v2_num(skin, "reward_word_cap"))
+	var word_min: int = roundi(_v2_num(skin, "reward_word_min"))
+	var digit: String = _widest_digit(word_font, word_cap)
+	var worst_bonus: String = "%s,%s,%s,%s%s" % [digit, digit.repeat(3), digit.repeat(3), digit.repeat(3), _widest_suffix(word_font, word_cap, 2)]
+	var real_bonus: String = "220,496,237B"
+	var level_word: String = "Incredible"
+	var mix_text: String = skin.cased(&"label", "Mix of %s" % MIX_DIGITS)
+	var mix_w: float = _width(label, mix_text, label_size)
+	var icon: float = _v2_num(skin, "reward_mark_icon")
+	var free_text: String = skin.cased(&"label", "Free")
+	var free_w: float = label_size + roundf(0.25 * label_size) + _width(label, free_text, label_size)
+	var star_line: String = skin.cased(&"label", "+1 star")
+	var booster_line: String = skin.cased(&"label", "Free booster")
+	var star_w: float = label_size + roundf(0.25 * label_size) + _width(label, star_line, label_size)
+	var booster_w: float = label_size + roundf(0.25 * label_size) + _width(label, booster_line, label_size)
+	var pad: float = _v2_num(skin, "reward_lane_pad")
+	var lane_left: float = _v2_num(skin, "reward_lane_left")
+	var lane_right: float = _v2_num(skin, "reward_lane_right")
+	var word_room_drag: float = 0.0
+	var word_room_lift: float = 0.0
+	var chips_row: float = 0.0
+	if skin.id == &"slate":
+		# The word has its own line in the context row's middle while dragging, and
+		# the whole bar after the lift. The chips share the second line.
+		word_room_drag = content - lane_left - lane_right - space_s * 2.0
+		word_room_lift = content - pad * 2.0 - mix_w - space_s
+		chips_row = mix_w + space_s + icon + space_s + free_w
+		_report(" Reward lane, marks line (Mix of N, star mark, Free mark): %d px of %d" % [roundi(chips_row), roundi(content - lane_left - lane_right - space_s * 2.0)],
+			chips_row <= content - lane_left - lane_right - space_s * 2.0)
+	else:
+		word_room_drag = content - pad * 2.0 - (mix_w + space_s + icon + space_s + free_w + space_s)
+		word_room_lift = content - pad * 2.0 - mix_w - space_s
+	for item: Array in [["drag, with every mark", word_room_drag], ["after the lift, with Mix of N", word_room_lift]]:
+		var room: float = float(item[1])
+		var real_size: int = _fit_size(word_font, "%s +%s" % [skin.cased(&"title", level_word) if skin.id == &"gumdrop" else skin.cased(&"label", level_word), real_bonus], word_cap, room)
+		var worst_size: int = _fit_size(word_font, "%s +%s" % [level_word, worst_bonus], word_cap, room)
+		_report(" Reward lane word, %s: room %d px; 'Incredible +%s' fits at %d px, the 15 character worst case at %d px; minimum %d px" % [
+			item[0], roundi(room), real_bonus, real_size, worst_size, word_min], real_size >= word_min and worst_size >= word_min)
+	var pill_b2: float = pad * 2.0 + star_w + space_s + booster_w
+	var b2_room: float = content
+	_report(" Reward lane, second beat ('+1 star' and 'Free booster' in one pill): %d px of %d" % [roundi(pill_b2), roundi(b2_room)], pill_b2 <= b2_room)
+
+	# The challenge HUD (15.6).
+	var count_text: String = skin.cased(&"label", "Challenge 30 of 30") if skin.id != &"gumdrop" else "Challenge 30 of 30"
+	var reach_text: String = skin.cased(&"label", "Reach %s" % TARGET_TEXT)
+	if skin.id == &"gumdrop":
+		var pill_font: Font = body
+		var title_w: float = _width(pill_font, count_text, body_size) + space_s * 2.0
+		var moves_w: float = _width(label, "Moves", label_size) + space_xs + _width(body, "10", body_size) + space_s * 2.0
+		var start_x: float = margin + 128.0
+		var free_x: float = CANVAS_WIDTH - margin - moves_w - space_s
+		_report(" Challenge HUD, top row: title pill %d px from x %d, Moves pill %d px; gap %d px" % [roundi(title_w), roundi(start_x), roundi(moves_w), roundi(free_x - start_x - title_w)],
+			start_x + title_w <= free_x)
+	elif skin.id == &"slate":
+		var caption_w: float = _width(label, count_text, label_size) + space_m + _width(label, reach_text, label_size) + space_m + skin.num(&"touch_min")
+		_report(" Challenge HUD, caption line (title, Reach, pause area): %d px of %d" % [roundi(caption_w), roundi(content)], caption_w <= content)
+	else:
+		var line: String = "%s   %s" % [skin.cased(&"label", "Challenge 30 of 30"), skin.cased(&"label", "Reach %s" % TARGET_TEXT)]
+		var room_line: float = CANVAS_WIDTH - 2.0 * (margin + skin.num(&"hud_ring") + space_xs)
+		var line_w: float = _width(label, line, label_size)
+		_report(" Challenge HUD, status line: %d px of %d" % [roundi(line_w), roundi(room_line)], line_w <= room_line)
+
+	# The splash's half width buttons (7.2): Challenges, High scores, Info, About.
+	var half: float = (content - space_s) * 0.5
+	for text: String in ["Challenges", "High scores"]:
+		var w: float = _width(body, text, body_size)
+		_report(" Splash half button '%s': %d px of %d" % [text, roundi(w), roundi(half - space_s * 2.0)], w <= half - space_s * 2.0)
+
+	# A high score row (15.9): rank, score, mini tile, date or Now playing.
+	var row_inner: float = content - space_m * 2.0 if skin.id == &"gumdrop" else content
+	var gap: float = space_s
+	var rank_w: float = _v2_num(skin, "list_rank_w")
+	var date_w: float = _v2_num(skin, "list_date_w")
+	var mini: float = RECORD_MINI_TILE
+	var score_room: float = row_inner - rank_w - mini - date_w - gap * 3.0
+	var score_digit: String = _widest_digit(body, body_size)
+	var worst_score: String = "%s,%s,%s,%s%s" % [score_digit, score_digit.repeat(3), score_digit.repeat(3), score_digit.repeat(3), _widest_suffix(body, body_size, 2)]
+	var fitted: int = _fit_size(body, worst_score, body_size, score_room)
+	_report(" High score row: score room %d px; the 15 character '%s' fits at %d px (body %d, floor %d)" % [roundi(score_room), worst_score, fitted, body_size, label_size],
+		fitted >= label_size)
+	var real_score_w: float = _width(body, "9,221,253,119B", body_size)
+	_report(" High score row: '9,221,253,119B' is %d px at %d px, room %d" % [roundi(real_score_w), body_size, roundi(score_room)], real_score_w <= score_room)
+	var widest_date: String = ""
+	var widest_date_px: float = 0.0
+	for month: String in MONTHS:
+		var date_text: String = "88 %s 2088" % month
+		var date_px: float = _width(label, date_text, label_size)
+		if date_px > widest_date_px:
+			widest_date_px = date_px
+			widest_date = date_text
+	_report(" High score row: date '%s' is %d px in the label role, room %d" % [widest_date, roundi(widest_date_px), roundi(date_w)], widest_date_px <= date_w)
+	var now_text: String = skin.cased(&"label", "Now playing")
+	# Gumdrop sets it as a badge (padded); Slate and Nova as a plain accent label.
+	var now_w: float = _width(label, now_text, label_size) + (space_s * 2.0 if skin.id == &"gumdrop" else 0.0)
+	_report(" High score row: '%s' is %d px with its padding, room %d" % [now_text, roundi(now_w), roundi(date_w)], now_w <= date_w)
+
+	# The map (15.8): the stop's number inside its face, the move label under it, the locked message.
+	var stop: float = _v2_num(skin, "stop_size")
+	var number_w: float = _width(skin.font(&"title"), "88", skin.font_size(&"title"))
+	_report(" Map stop number '88' is %d px in the title role, the face is %d px" % [roundi(number_w), roundi(stop)], number_w <= stop * 0.8)
+	var moves_text: String = skin.cased(&"label", "10 moves")
+	var moves_px: float = _width(label, moves_text, label_size)
+	_report(" Map stop label '%s' is %d px, at most 1.4 faces (%d px) so it stays clear of the path's next bend" % [moves_text, roundi(moves_px), roundi(stop * 1.4)], moves_px <= stop * 1.4)
+	var toast_text: String = skin.cased(&"label", "Locked. Beat the stops before it first.")
+	var toast_px: float = _width(label, toast_text, label_size) + space_s * 2.0
+	_report(" Locked message is %d px on one line, %d px of room, so it wraps to at most 2 lines" % [roundi(toast_px), roundi(content)], toast_px <= content * 2.0 - space_s * 2.0)
+	var card_reach: String = "Reach %s" % TARGET_TEXT
+	var card_w: float = _width(body, card_reach, body_size)
+	_report(" Stop card '%s' is %d px in the body role, panel text width %d" % [card_reach, roundi(card_w), roundi(content - space_m * 2.0)], card_w <= content - space_m * 2.0)
+
+	# Win and loss panels (15.7) and the end of run badge row (7.6).
+	var title_font: Font = skin.font(&"title")
+	var title_size: int = skin.font_size(&"title")
+	var panel_inner: float = content - space_m * 2.0
+	for text: String in ["Challenge beaten", "Out of moves", "No moves left"]:
+		var w: float = _width(title_font, text, title_size)
+		_report(" Panel title '%s' is %d px in the title role, text width %d" % [text, roundi(w), roundi(panel_inner)], w <= panel_inner)
+	var next_w: float = _width(body, "Next challenge", body_size)
+	_report(" Button 'Next challenge' is %d px in the body role, button text width %d" % [roundi(next_w), roundi(panel_inner - space_s * 2.0)], next_w <= panel_inner - space_s * 2.0)
+	var badge_new: float = _width(label, skin.cased(&"label", "New best"), label_size) + space_s * 2.0
+	var badge_rank: float = _width(label, skin.cased(&"label", "High score #10"), label_size) + space_s * 2.0
+	_report(" End of run badges 'New best' and 'High score #10': %d px of %d" % [roundi(badge_new + space_s + badge_rank), roundi(panel_inner)], badge_new + space_s + badge_rank <= panel_inner)

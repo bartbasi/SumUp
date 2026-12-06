@@ -25,6 +25,7 @@ extends SceneTree
 ## Minimum contrast for tile numbers and all text (WCAG 2 level AA, normal text).
 const MIN_RATIO: float = 4.5
 const NumberApi: GDScript = preload("res://tools/number_api.gd")
+const V2Spec: GDScript = preload("res://tools/v2_spec.gd")
 
 ## The new color pairs of the 2026-10-13 additions (stars, free boosters, the
 ## two tone wordmark, How to play, About), DESIGN_SYSTEM.md 4.3, 5.3 and 6.3.
@@ -59,6 +60,8 @@ const GLOW_PAIRS: Dictionary[StringName, Array] = {
 var _checked: int = 0
 var _failed: int = 0
 var _missing_added: int = 0
+var _v2_pairs: int = 0
+var _v2_palette_pending: int = 0
 
 
 func _initialize() -> void:
@@ -68,6 +71,7 @@ func _initialize() -> void:
 	print("")
 	if _missing_added > 0:
 		print("Note: %d pair(s) of the 2026-10-13 additions are checked from this script's table and are not yet in the skin resources." % _missing_added)
+	print("Version 2: %d pairs of DESIGN_SYSTEM.md 15.12 checked; %d new palette names still read from tools/v2_spec.gd, not from the skin resources." % [_v2_pairs, _v2_palette_pending])
 	var verdict: String = "PASS" if _failed == 0 else "FAIL"
 	print("%s: %d pairs checked in %d skins, %d failed." % [verdict, _checked, SkinCatalog.IDS.size(), _failed])
 	quit(0 if _failed == 0 else 1)
@@ -114,6 +118,15 @@ func _check_skin(skin_id: StringName) -> void:
 	var glows: Array = GLOW_PAIRS.get(skin_id, [])
 	for entry: Dictionary in glows:
 		_check_glow_pair(skin, entry)
+	# The version 2 pairs (DESIGN_SYSTEM.md 15.12).
+	for name: String in V2Spec.palette(String(skin_id)):
+		if not skin.palette.has(StringName(name)):
+			_v2_palette_pending += 1
+	for entry: Dictionary in V2Spec.pairs(String(skin_id)):
+		var v2_entry: Dictionary = entry.duplicate()
+		v2_entry["name"] = "%s [v2]" % entry["name"]
+		_check_text_pair(skin, v2_entry)
+		_v2_pairs += 1
 	print("  %s: %d pairs, %d failed" % [skin_id, _checked - count_before, _failed - before])
 
 
@@ -206,6 +219,10 @@ static func resolve(skin: SkinData, ref: String) -> Dictionary:
 		return {"ok": true, "color": picked}
 	if skin.palette.has(StringName(ref)):
 		return {"ok": true, "color": skin.palette[StringName(ref)]}
+	# New version 2 names that the skin resource does not hold yet.
+	var v2: Dictionary = V2Spec.palette(String(skin.id))
+	if v2.has(ref):
+		return {"ok": true, "color": v2[ref]}
 	return {"ok": false, "color": Color.MAGENTA}
 
 
