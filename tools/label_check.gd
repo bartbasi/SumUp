@@ -606,7 +606,18 @@ func _check_v2(skin: SkinData) -> void:
 	_report(" Map stop number '88' is %d px in the title role, the face is %d px" % [roundi(number_w), roundi(stop)], number_w <= stop * 0.8)
 	var moves_text: String = skin.cased(&"label", "10 moves")
 	var moves_px: float = _width(label, moves_text, label_size)
-	_report(" Map stop label '%s' is %d px, at most 1.4 faces (%d px) so it stays clear of the path's next bend" % [moves_text, roundi(moves_px), roundi(stop * 1.4)], moves_px <= stop * 1.4)
+	# Round 2 (ruling i of round 1): the label sits beside the stop, toward the middle of
+	# the map, so the room is half the column less half the stop and space_m (a stop in the middle).
+	var beside_room: float = content * 0.5 - stop * 0.5 - space_m
+	_report(" Map stop label '%s' is %d px, beside the stop with %d px of room" % [moves_text, roundi(moves_px), roundi(beside_room)], moves_px <= beside_room)
+	# Round 2: the map header row is the Home button, the title and the progress line ("30 of 30").
+	var header_title: String = skin.cased(&"title", "Challenges")
+	var header_count: String = skin.cased(&"label", "30 of 30")
+	var header_need: float = skin.num(&"touch_min") + space_s + _width(skin.font(&"title"), header_title, skin.font_size(&"title")) + space_s + _width(label, header_count, label_size)
+	_report(" Map header (Home button, '%s', '%s'): %d px of %d" % [header_title, header_count, roundi(header_need), roundi(content)], header_need <= content)
+	var all_text: String = skin.cased(&"label", "All 30 beaten")
+	var all_px: float = _width(label, all_text, label_size)
+	_report(" Map note '%s' is %d px of %d" % [all_text, roundi(all_px), roundi(content)], all_px <= content)
 	var toast_text: String = skin.cased(&"label", "Locked. Beat the stops before it first.")
 	var toast_px: float = _width(label, toast_text, label_size) + space_s * 2.0
 	_report(" Locked message is %d px on one line, %d px of room, so it wraps to at most 2 lines" % [roundi(toast_px), roundi(content)], toast_px <= content * 2.0 - space_s * 2.0)
@@ -623,6 +634,11 @@ func _check_v2(skin: SkinData) -> void:
 		_report(" Panel title '%s' is %d px in the title role, text width %d" % [text, roundi(w), roundi(panel_inner)], w <= panel_inner)
 	var next_w: float = _width(body, "Next challenge", body_size)
 	_report(" Button 'Next challenge' is %d px in the body role, button text width %d" % [roundi(next_w), roundi(panel_inner - space_s * 2.0)], next_w <= panel_inner - space_s * 2.0)
+	for text: String in ["Resume", "New game", "Restart", "Home", "Info", "Settings", "Map", "Try again", "Buy me a coffee"]:
+		var button_w: float = _width(body, skin.cased(&"body", text), body_size)
+		_report(" Pause and panel button '%s' is %d px in the body role, button text width %d" % [text, roundi(button_w), roundi(panel_inner - space_s * 2.0)], button_w <= panel_inner - space_s * 2.0)
+	var which_w: float = _width(label, skin.cased(&"label", "Challenge 30 of 30"), label_size)
+	_report(" Win panel line 'Challenge 30 of 30' is %d px in the label role, text width %d" % [roundi(which_w), roundi(panel_inner)], which_w <= panel_inner)
 	var badge_new: float = _width(label, skin.cased(&"label", "New best"), label_size) + space_s * 2.0
 	var badge_rank: float = _width(label, skin.cased(&"label", "High score #10"), label_size) + space_s * 2.0
 	_report(" End of run badges 'New best' and 'High score #10': %d px of %d" % [roundi(badge_new + space_s + badge_rank), roundi(panel_inner)], badge_new + space_s + badge_rank <= panel_inner)

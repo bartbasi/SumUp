@@ -139,3 +139,5 @@ All new visuals are made in code. No image, audio or font file, and no third par
 Confirmation: no third party file added. Outfit[wght].ttf, OFL.txt and COPYING remain the only third party files.
 
 On 2026-12-06 (review round 1): tools/v2_review_capture.gd draws the captures above from the real components (a window is needed; it is not run headless). It adds no game file and no third party file.
+
+On 2026-12-06 (review round 2): tools/v2_screens_capture.gd draws the version 2 screens in all three skins and several phone shapes into a folder given with `--out` (a window is needed, it uses its own throwaway save folder). Kept captures in docs/design/v2/: review2_sheet_<page>_<shape>.png (three skins side by side, for splash, map, challenge, high scores, end of run, win, loss, Info and Pause) and review2_gumdrop_lane_pop.png. No game file and no third party file is added.

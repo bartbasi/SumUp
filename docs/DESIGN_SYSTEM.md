@@ -2158,3 +2158,15 @@ godot --headless --path . --script res://tools/reward_check.gd     # 53 checks, 
 ### 15.16 Review round 1 (2026-12-06)
 
 The rulings on the components as built, each in the place above: a Mix (3.), b sparks (15.5 Nova), c shape constants (15.5), d wave (15.5 Gumdrop), e Next stop (15.8), f stamp (15.7), g lock icon and h tap slop (15.8), i labels (15.8), j level 5 near white (kept: it reads as the hot top of the scale, and the lane keeps its color). The full review with the captures is docs/design/briefs/v2-review-round-1.md. One token changes, Nova `reward_lane_top` 108 to 132 (15.4). `tools/v2_spec.gd` still holds 108 until the tile-board-artist's .tres holds 132, so `reward_check` keeps passing; the designer changes the one line in the same step.
+
+### 15.17 Review round 2 (2026-12-06)
+
+Rulings from docs/design/briefs/v2-review-round-2.md that change or confirm the spec.
+
+- **Map progress (15.8).** The map header shows a progress bar under the title: `space_xs` high, track `line`, fill `lit`, length beaten divided by 30. When all 30 are beaten the "N of 30" slot reads "All 30 beaten" and the extra note row is removed.
+- **Stop card and locked message (15.8).** Both sit on the shared dialog sheet with the scrim behind them, so the path never shows through.
+- **Coffee row (15.10).** Confirmed: shown on the splash at 1350 by 2400 and 1200 by 2400, and in Pause on every shape. Only the synthetic 1080 by 1920 hides the splash button.
+- **Tile size (15.6).** No tile floor on the challenge screen. A 6 row board has a pitch of at least 192 on real phones. The shrink order stays: board first, then the HUD.
+- **Reward lane (15.4).** Rebuilt on `run_started` without a flash (checked). The Gumdrop pop stays inside the content column.
+- **Challenge HUD (15.6).** Nova's moves ring carries a "moves" caption. Slate's and Nova's target is shown in the body role, not only in the status line.
+- **Win stamp (15.7).** Slate's stamp is left aligned to its text.

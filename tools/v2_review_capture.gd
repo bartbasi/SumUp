@@ -6,12 +6,23 @@ extends SceneTree
 ##   godot --path . --script res://tools/v2_review_capture.gd
 ## The PNGs go to docs/design/v2/ (a documentation folder, never imported).
 
+## Options after a lone "--": --out <absolute folder> and --prefix <file name start>
+## send the PNGs elsewhere, for a spot check that must not overwrite these.
 const OUT_DIR: String = "res://docs/design/v2"
 const PREFIX: String = "review1_"
 var _vp: SubViewport = null
+var _out_dir: String = ""
+var _prefix: String = PREFIX
 
 
 func _initialize() -> void:
+	_out_dir = ProjectSettings.globalize_path(OUT_DIR)
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	for i: int in range(0, args.size() - 1):
+		if args[i] == "--out":
+			_out_dir = args[i + 1]
+		elif args[i] == "--prefix":
+			_prefix = args[i + 1]
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, 1400)
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -41,7 +52,7 @@ func _stage(skin: SkinData, height: int) -> void:
 
 func _save(name: String) -> void:
 	await _frames(4)
-	_vp.get_texture().get_image().save_png("%s/%s%s.png" % [ProjectSettings.globalize_path(OUT_DIR), PREFIX, name])
+	_vp.get_texture().get_image().save_png("%s/%s%s.png" % [_out_dir, _prefix, name])
 
 
 func _run() -> void:
