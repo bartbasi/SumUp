@@ -106,6 +106,7 @@ static func build(skin: SkinData) -> Theme:
 	var lane: StyleBoxFlat = ThemeKit.box(skin.color(&"surface"), 0.0)
 	ThemeKit.pad(lane, skin.num(&"space_s"), skin.num(&"space_xs"), skin.num(&"space_s"), skin.num(&"space_xs"))
 	ThemeKit.v2_types(theme, StyleBoxEmpty.new(), lane, sheet, stop_chip, row, row_now, badge)
+	ThemeKit.map_progress(theme, skin, 0.0)
 	return theme
 
 

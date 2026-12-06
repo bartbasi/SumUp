@@ -40,6 +40,7 @@ const VARIATIONS: Dictionary[StringName, StringName] = {
 	&"HighScoreRow": &"PanelContainer",
 	&"HighScoreRowNow": &"PanelContainer",
 	&"PanelBadge": &"PanelContainer",
+	&"MapProgress": &"ProgressBar",
 }
 
 ## The scroll indicator's shortest length in px (DESIGN_SYSTEM.md 7.9).
@@ -220,3 +221,12 @@ static func v2_types(theme: Theme, hud: StyleBox, lane: StyleBox, card: StyleBox
 	theme.set_stylebox(&"panel", &"HighScoreRow", row)
 	theme.set_stylebox(&"panel", &"HighScoreRowNow", row_now)
 	theme.set_stylebox(&"panel", &"PanelBadge", badge)
+
+
+## MapProgress (DESIGN_SYSTEM.md 15.17): the map header's progress bar. A
+## ProgressBar variation: the track is line, the fill is lit, both with the
+## corner radius of the skin. The screen sets show_percentage false and a
+## custom_minimum_size height of space_xs.
+static func map_progress(theme: Theme, skin: SkinData, radius: float) -> void:
+	theme.set_stylebox(&"background", &"MapProgress", box(skin.color(&"line"), radius))
+	theme.set_stylebox(&"fill", &"MapProgress", box(skin.color(&"lit"), radius))

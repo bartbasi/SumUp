@@ -103,6 +103,7 @@ static func build(skin: SkinData) -> Theme:
 	var row_now: StyleBoxFlat = ThemeKit.box(skin.color(&"surface_raised"), skin.num(&"radius_chip"))
 	ThemeKit.pad(row_now, skin.num(&"space_s"), skin.num(&"space_xs"), skin.num(&"space_s"), skin.num(&"space_xs"))
 	ThemeKit.v2_types(theme, StyleBoxEmpty.new(), StyleBoxEmpty.new(), sheet, stop_chip, row, row_now, badge)
+	ThemeKit.map_progress(theme, skin, skin.num(&"space_xs") * 0.5)
 	return theme
 
 

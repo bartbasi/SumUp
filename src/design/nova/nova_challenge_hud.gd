@@ -1,17 +1,18 @@
 extends "res://src/design/shared/challenge_hud_base.gd"
 ## Nova's challenge HUD (DESIGN_SYSTEM.md 15.6), no containers, at least
 ## challenge_hud_height tall, laid out from its own rect:
-## - the top row: the status line "challenge 7 of 30   reach 150,000" in the
+## - the top row: the status line "challenge 7 of 30" in the
 ##   label role, ink_muted, centered at the very top (the score has no room
 ##   beside the rings), and the moves as a small ring at the left margin (hud_ring wide,
 ##   a faint ring in line with an arc of the moves left in ink, or accent for
 ##   the last three, the number inside it in the body role), the pause ring at
 ##   the right margin as on the run HUD;
-## - the score centered in the display role in a slot kept clear of both rings;
-## - under it a thin progress line: a faint track in line and a rounded accent
+## - the score centered in the display role in a slot kept clear of both rings,
+##   shrunk if it must to stay under the status line;
+## - under it the target "reach 150,000" in the body role, ink_muted, and a thin progress line: a faint track in line and a rounded accent
 ##   fill as long as the share of the target reached.
-## Nova shows the merge preview on the board, so it has no preview slot, and it
-## has no room for the "moves left" caption: the ring is the moves.
+## The moves ring carries the caption "moves" under it (label role, ink_muted).
+## Nova shows the merge preview on the board, so it has no preview slot.
 ## Text pairs: ink, ink_muted and accent on bg_glow.
 
 const PauseButton: GDScript = preload("res://src/design/nova/nova_pause_button.gd")
@@ -26,6 +27,8 @@ var _ring_center: Vector2 = Vector2.ZERO
 var _ring_radius: float = 0.0
 var _status_origin: Vector2 = Vector2.ZERO
 var _status_text: String = ""
+var _caption_origin: Vector2 = Vector2.ZERO
+var _reach_origin: Vector2 = Vector2.ZERO
 var _number_origin: Vector2 = Vector2.ZERO
 var _track_rect: Rect2 = Rect2()
 var _fill_rect: Rect2 = Rect2()
@@ -66,7 +69,7 @@ func _layout() -> void:
 	_number_origin = Vector2(_ring_center.x - _text_width(body, _moves_text, body_px) * 0.5, _centered_baseline(body, body_px, _ring_center.y))
 
 	# The status line, centered between the rings.
-	_status_text = "%s   %s" % [_title_text, _reach_text]
+	_status_text = _title_text
 	var line_w: float = _text_width(label, _status_text, label_px)
 	_status_origin = Vector2((size.x - line_w) * 0.5, label.get_ascent(label_px) + gap)
 
@@ -76,10 +79,21 @@ func _layout() -> void:
 	var width: float = size.x - margin * 2.0
 	_track_rect = Rect2(margin, line_y, width, thin)
 	_fill_rect = Rect2(margin, line_y, maxf(width * progress_share(), thin), thin)
-	var display_px: int = _skin.font_size(&"display")
-	var baseline: float = line_y - gap - FontMetrics.COMMA_DEPTH * float(display_px)
+	# The target in the body role just above the progress line, then the score,
+	# shrunk if it must so its digits stay under the status line.
+	var reach_base: float = line_y - gap
+	_reach_origin = Vector2((size.x - _text_width(body, _reach_text, body_px)) * 0.5, reach_base)
+	var reach_top: float = reach_base - FontMetrics.CAP_HEIGHT * float(body_px)
+	var status_bottom: float = label.get_ascent(label_px) + gap + label.get_descent(label_px)
+	var room_h: float = reach_top - gap * 2.0 - status_bottom
+	var height_px: int = maxi(floori(room_h / (FontMetrics.CAP_HEIGHT + FontMetrics.COMMA_DEPTH)), 1)
 	var clear: float = margin + ring + gap
-	_place_score_on(clear, size.x - clear * 2.0, baseline, HORIZONTAL_ALIGNMENT_CENTER)
+	var slot_w: float = size.x - clear * 2.0
+	var fitted: int = mini(_fit_score_size(_score_text, slot_w), height_px)
+	var baseline: float = reach_top - gap - FontMetrics.COMMA_DEPTH * float(fitted)
+	_apply_score(fitted, clear, slot_w, baseline, HORIZONTAL_ALIGNMENT_CENTER)
+	# The moves caption under the ring.
+	_caption_origin = Vector2(_ring_center.x - _text_width(label, _caption_text, label_px) * 0.5, _ring_center.y + _ring_radius + gap + label.get_ascent(label_px))
 	queue_redraw()
 
 
@@ -95,6 +109,8 @@ func _draw() -> void:
 		draw_arc(_ring_center, _ring_radius - ring_w * 0.5, -PI * 0.5, -PI * 0.5 + TAU * share, ARC_POINTS, tone, ring_w, true)
 	draw_string(_skin.font(&"body"), _number_origin, _moves_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, _skin.font_size(&"body"), tone)
 	draw_string(_skin.font(&"label"), _status_origin, _status_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, _skin.font_size(&"label"), _skin.color(&"ink_muted"))
+	draw_string(_skin.font(&"label"), _caption_origin, _caption_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, _skin.font_size(&"label"), _skin.color(&"ink_muted"))
+	draw_string(_skin.font(&"body"), _reach_origin, _reach_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, _skin.font_size(&"body"), _skin.color(&"ink_muted"))
 	draw_style_box(_track, _track_rect)
 	if progress_share() > 0.0:
 		draw_style_box(_fill, _fill_rect)

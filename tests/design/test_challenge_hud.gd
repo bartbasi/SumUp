@@ -36,7 +36,7 @@ func test_texts() -> void:
 	var texts: Dictionary[StringName, PackedStringArray] = {
 		&"gumdrop": PackedStringArray(["Challenge 7 of 30", "Reach 150,000", "5", "Moves"]),
 		&"slate": PackedStringArray(["CHALLENGE 7 OF 30", "REACH 150,000", "5", "MOVES LEFT"]),
-		&"nova": PackedStringArray(["challenge 7 of 30", "reach 150,000", "5", "moves left"]),
+		&"nova": PackedStringArray(["challenge 7 of 30", "reach 150,000", "5", "moves"]),
 	}
 	for skin_id: StringName in SkinCatalog.IDS:
 		var hud: SkinChallengeHud = _hud(skin_id)

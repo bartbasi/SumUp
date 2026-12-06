@@ -768,6 +768,22 @@ func _relayout() -> void:
 		_group_x1 = _group_x0
 
 
+## The transform of the lane group now: the pop scale about the lane's center,
+## which may grow the lane in height but never past the content column in width.
+func _pop_transform() -> Transform2D:
+	var scale_now: float = _group_scale()
+	var center: Vector2 = _lane.get_center()
+	var column_w: float = _lane_base(_phase == Phase.PLAY or _band).size.x
+	var scale_x: float = minf(scale_now, column_w / maxf(_lane.size.x, 1.0))
+	return Transform2D.IDENTITY.translated(-center).scaled(Vector2(scale_x, scale_now)).translated(center + Vector2(0.0, _group_offset()))
+
+
+## The lane's rect as drawn now, with the pop applied. For tests.
+func pop_rect() -> Rect2:
+	if _dirty:
+		_relayout()
+	return _pop_transform() * _lane
+
 # Drawing.
 
 func _group_alpha() -> float:
@@ -811,9 +827,7 @@ func _draw() -> void:
 	var alpha: float = _group_alpha()
 	if alpha <= 0.0:
 		return
-	var scale_now: float = _group_scale()
-	var center: Vector2 = _lane.get_center()
-	_xf = Transform2D.IDENTITY.translated(-center).scaled(Vector2(scale_now, scale_now)).translated(center + Vector2(0.0, _group_offset()))
+	_xf = _pop_transform()
 	draw_set_transform_matrix(_xf)
 	_paint_lane(_lane, _bar, alpha)
 	var ink: Color = _ink(_shown_level())

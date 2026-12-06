@@ -171,3 +171,44 @@ func test_second_beat_keeps_the_first_width() -> void:
 				first = maxf(first, width)
 		assert_true(first > 0.0 and narrowest_second < INF, "%s both beats seen" % skin_id)
 		assert_true(narrowest_second >= first - 0.5, "%s second beat %.0f at least first %.0f" % [skin_id, narrowest_second, first])
+
+
+func test_play_has_a_length_for_every_skin_level_and_step() -> void:
+	for skin_id: StringName in SkinCatalog.IDS:
+		for level: int in range(1, 6):
+			for step: int in [level, 5, 10]:
+				for marks: bool in [false, true]:
+					var lane: SkinReward = _lane(skin_id)
+					lane.set_areas(BOARD, HUD)
+					var reward: ChainReward = _reward(level, 4, marks, marks)
+					reward.step = step
+					var seconds: float = lane.play(reward)
+					var label: String = "%s level %d step %d marks %s" % [skin_id, level, step, marks]
+					assert_true(seconds > 0.0, "%s length %.2f" % [label, seconds])
+					var seen: float = 0.0
+					var samples: int = 28
+					var last_shown: float = 0.0
+					for i: int in samples + 1:
+						var t: float = seconds * float(i) / float(samples)
+						lane.get("seek_play").call(t)
+						if not (lane.get("drawn_text").call() as PackedStringArray).is_empty():
+							last_shown = t
+					assert_true(last_shown >= seconds * 0.5, "%s shows text for most of the play (last at %.2f of %.2f)" % [label, last_shown, seconds])
+					assert_true((lane.get("pop_rect").call() as Rect2).size.x > 0.0, "%s has a lane" % label)
+
+
+func test_gumdrop_pop_stays_in_the_column() -> void:
+	var skin: SkinData = SkinCatalog.get_skin(&"gumdrop")
+	for width: float in [1080.0, 1350.0, 1999.0]:
+		var lane: SkinReward = UiKit.make_reward(skin)
+		_made.append(lane)
+		lane.size = Vector2(width, 2400.0)
+		var hud: Rect2 = Rect2(0.0, 60.0, width, 380.0)
+		lane.set_areas(Rect2(36.0, 500.0, width - 72.0, 1600.0), hud)
+		var margin: float = skin.num(&"board_margin")
+		for level: int in range(1, 6):
+			var seconds: float = lane.play(_reward(level, 4, true, true))
+			for i: int in 41:
+				lane.get("seek_play").call(seconds * float(i) / 40.0)
+				var rect: Rect2 = lane.get("pop_rect").call() as Rect2
+				assert_true(rect.position.x >= margin - 0.5 and rect.end.x <= width - margin + 0.5, "width %d level %d t %d: pill %.1f to %.1f inside %.0f to %.0f" % [width, level, i, rect.position.x, rect.end.x, margin, width - margin])

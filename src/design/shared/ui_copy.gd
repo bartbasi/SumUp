@@ -45,11 +45,11 @@ const BUTTONS: Dictionary[StringName, String] = {
 	&"challenges": "Challenges",
 	&"high_scores": "High scores",
 }
-## The moves caption of the challenge HUD: Gumdrop "Moves", the others "Moves left".
+## The moves caption of the challenge HUD: Gumdrop and Nova "Moves", Slate "Moves left".
 const MOVES_CAPTION: Dictionary[StringName, String] = {
 	&"gumdrop": "Moves",
 	&"slate": "Moves left",
-	&"nova": "Moves left",
+	&"nova": "Moves",
 }
 const MONTHS: PackedStringArray = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 

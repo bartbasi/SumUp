@@ -36,6 +36,7 @@ const ADDED_VARIATIONS: Dictionary[StringName, StringName] = {
 	&"HighScoreRow": &"PanelContainer",
 	&"HighScoreRowNow": &"PanelContainer",
 	&"PanelBadge": &"PanelContainer",
+	&"MapProgress": &"ProgressBar",
 }
 const BUTTON_TYPES: Array[StringName] = [&"Button", &"PrimaryButton", &"SecondaryButton", &"ChipButton", &"IconButton", &"RowButton"]
 const BUTTON_STATES: Array[StringName] = [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]
