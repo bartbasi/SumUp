@@ -97,8 +97,8 @@ func _record(icon_name: StringName) -> void:
 			_pen.line(Vector2(11.5, 3.5), Vector2(11.5, 7.0), _stroke)
 		&"lock":
 			# A square body under a square shackle.
-			_pen.outline(_pen.rect_points(5.5, 10.5, 18.5, 20.5), _stroke)
-			_pen.polyline(PackedVector2Array([Vector2(8.5, 10.5), Vector2(8.5, 5.5), Vector2(15.5, 5.5), Vector2(15.5, 10.5)]), _stroke)
+			_pen.fill(_pen.rect_points(5.5, 11.0, 18.5, 21.0))
+			_pen.polyline(PackedVector2Array([Vector2(9.0, 11.0), Vector2(9.0, 4.5), Vector2(15.0, 4.5), Vector2(15.0, 11.0)]), _stroke)
 		&"tick":
 			_pen.line(Vector2(4.5, 12.5), Vector2(9.5, 17.5), _stroke)
 			_pen.line(Vector2(9.5, 17.5), Vector2(19.5, 7.5), _stroke)
@@ -106,7 +106,7 @@ func _record(icon_name: StringName) -> void:
 			# A stepped route with a square node at each of three stops.
 			_pen.polyline(PackedVector2Array([Vector2(5.0, 19.0), Vector2(5.0, 15.0), Vector2(12.0, 15.0), Vector2(12.0, 9.0), Vector2(19.0, 9.0), Vector2(19.0, 5.0)]), _stroke)
 			for node: Vector2 in [Vector2(5.0, 19.0), Vector2(12.0, 12.0), Vector2(19.0, 5.0)]:
-				_pen.outline(_pen.rect_points(node.x - 2.0, node.y - 2.0, node.x + 2.0, node.y + 2.0), _stroke)
+				_pen.fill(_pen.rect_points(node.x - 2.5, node.y - 2.5, node.x + 2.5, node.y + 2.5))
 		&"trophy":
 			# A straight sided cup, square handles, a stem and a flat base.
 			_pen.cap = IconPen.CAP_BUTT

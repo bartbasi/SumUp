@@ -37,8 +37,9 @@ func _star_def() -> Dictionary:
 	return GumdropIcon.STAR
 
 
-func _compact(second_beat: bool) -> bool:
-	return second_beat
+func _compact(_second_beat: bool) -> bool:
+	# Both beats keep the full width, so no part of the HUD shows beside the pill.
+	return false
 
 
 func _lane_base(_lifted: bool) -> Rect2:

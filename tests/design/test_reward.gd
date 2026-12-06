@@ -135,3 +135,39 @@ func test_lane_stays_off_the_board() -> void:
 		var rect: Rect2 = lane.get("lane_rect").call() as Rect2
 		var global: Rect2 = Rect2(rect.position + lane.global_position, rect.size)
 		assert_false(global.intersects(BOARD), "%s lane clear of the board" % skin_id)
+
+
+func test_slate_one_line_bar_is_short() -> void:
+	var skin: SkinData = SkinCatalog.get_skin(&"slate")
+	var lane: SkinReward = _lane(&"slate")
+	lane.set_areas(BOARD, HUD)
+	lane.show_progress(_reward(2))
+	var bar: Rect2 = lane.get("bar_rect").call() as Rect2
+	var fill: float = float(skin.motion_spec(&"reward_2").get("lane_fill", 0.0))
+	assert_true(bar.size.y >= fill, "at least lane_fill")
+	assert_true(bar.size.y <= fill + skin.num(&"space_xs") * 4.0 + 40.0, "one line is not a two line bar (%.0f px)" % bar.size.y)
+	lane.show_progress(_reward(2, 3))
+	var tall: Rect2 = lane.get("bar_rect").call() as Rect2
+	assert_true(tall.size.y > bar.size.y, "two lines are taller")
+
+
+func test_second_beat_keeps_the_first_width() -> void:
+	for skin_id: StringName in [&"gumdrop", &"nova"]:
+		var lane: SkinReward = _lane(skin_id)
+		lane.set_areas(BOARD, HUD)
+		var length: float = lane.play(_reward(3, 4, true, true))
+		var first: float = 0.0
+		var widest_second: float = 0.0
+		var narrowest_second: float = INF
+		var steps: int = 40
+		for i: int in steps + 1:
+			lane.get("seek_play").call(length * float(i) / float(steps))
+			var lines: PackedStringArray = lane.get("drawn_text").call() as PackedStringArray
+			var width: float = (lane.get("lane_rect").call() as Rect2).size.x
+			if lines.has("+1 star"):
+				narrowest_second = minf(narrowest_second, width)
+				widest_second = maxf(widest_second, width)
+			elif not lines.is_empty():
+				first = maxf(first, width)
+		assert_true(first > 0.0 and narrowest_second < INF, "%s both beats seen" % skin_id)
+		assert_true(narrowest_second >= first - 0.5, "%s second beat %.0f at least first %.0f" % [skin_id, narrowest_second, first])

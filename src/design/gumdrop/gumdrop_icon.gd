@@ -130,8 +130,12 @@ func _record(icon_name: StringName) -> void:
 			_pen.fill(_pen.round_rect_points(Rect2(7.0, 18.0, 10.0, 3.5), 1.75))
 		&"retry":
 			# A three quarter ring with a fat arrowhead at its open end.
+			# The head sits on the arc's end: its base is the end point and it
+			# points along the tangent, so it grows out of the stroke.
 			_pen.polyline(_pen.arc_points(Vector2(12.0, 12.5), 7.0, -35.0, 225.0), _stroke)
-			_pen.head(Vector2(16.0, 3.5), 20.0, 5.5, 4.2)
+			var tip_dir: float = 225.0 + 90.0
+			var arc_end: Vector2 = Vector2(12.0, 12.5) + Vector2.from_angle(deg_to_rad(225.0)) * 7.0
+			_pen.head(arc_end + Vector2.from_angle(deg_to_rad(tip_dir)) * 4.5, tip_dir, 5.5, 4.2)
 		&"next":
 			_pen.polyline(PackedVector2Array([Vector2(8.5, 5.0), Vector2(15.5, 12.0), Vector2(8.5, 19.0)]), _stroke * 1.15)
 		&"home":

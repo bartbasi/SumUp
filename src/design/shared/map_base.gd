@@ -15,11 +15,9 @@ const TapInput: GDScript = preload("res://src/design/shared/tap_input.gd")
 const FontMetrics: GDScript = preload("res://src/design/shared/font_metrics.gd")
 
 ## Distance in pixels a press may travel and still be a tap.
-const TAP_SLOP: float = 18.0
+const TAP_SLOP: float = 24.0
 ## Path samples per stop gap.
 const PATH_STEPS: int = 10
-## How far a label moves off the stop's middle, in label widths, away from the path.
-const LABEL_SHIFT: float = 0.6
 ## The state ChallengeProgress.StopState has.
 const BEATEN: int = 0
 const NEXT: int = 1
@@ -121,6 +119,29 @@ func light_progress() -> float:
 func seek_light(t: float) -> void:
 	_kill_light()
 	_set_light(clampf(t, 0.0, _light_total))
+
+
+## The rect of every stop's label, local. For tests.
+func label_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if _skin == null:
+		return out
+	if _centers.size() != _moves.size() or not is_equal_approx(size.x, _width):
+		_rebuild()
+	var font: Font = _skin.font(&"label")
+	var px: int = _skin.font_size(&"label")
+	for i: int in _centers.size():
+		var lw: float = font.get_string_size(_labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
+		var side: float = _skin.num(&"stop_size") * (_skin.num(&"stop_next_scale") if _states[i] == NEXT else 1.0)
+		var x: float = _label_x(_centers[i], side, lw)
+		var h: float = font.get_height(px)
+		out.append(Rect2(x, _centers[i].y - h * 0.5, lw, h))
+	return out
+
+
+## The path polyline. For tests.
+func path_points() -> PackedVector2Array:
+	return _path_all
 
 
 ## The stops as drawn: numbers, labels, tag text. For tests.
@@ -248,7 +269,7 @@ func _draw() -> void:
 	var label_font: Font = _skin.font(&"label")
 	var label_px: int = _skin.font_size(&"label")
 	var base: float = _skin.num(&"stop_size")
-	var icon_side: float = base * 0.26
+	var icon_side: float = base * 0.32
 	for i: int in _centers.size():
 		var state: int = _states[i]
 		var scale: float = _skin.num(&"stop_next_scale") if state == NEXT else 1.0
@@ -260,7 +281,7 @@ func _draw() -> void:
 		var center: Vector2 = _centers[i]
 		_draw_face(center, side, state, glow)
 		var mark: bool = state == BEATEN or state == LOCKED
-		var number_y: float = center.y - (side * 0.1 if mark else 0.0)
+		var number_y: float = center.y - (side * 0.15 if mark else 0.0)
 		var ink: Color = _number_color(state)
 		var text: String = _numbers[i]
 		var w: float = number_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, number_px).x
@@ -269,23 +290,29 @@ func _draw() -> void:
 		if mark:
 			var icon: SkinIcon = _tick if state == BEATEN else _lock
 			icon.size = Vector2(icon_side, icon_side)
-			icon.call(&"draw_on", self, Vector2(center.x - icon_side * 0.5, center.y + side * 0.2 - icon_side * 0.5), ink)
+			icon.call(&"draw_on", self, Vector2(center.x - icon_side * 0.5, center.y + side * 0.24 - icon_side * 0.5), ink)
 		var label: String = _labels[i]
 		var lw: float = label_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, label_px).x
-		var label_top: float = center.y + side * 0.5 + _skin.num(&"space_xs") + _face_lip()
-		# The path leaves the stop downward toward the stop before it; the label
-		# sits to the other side of it so the two never cross.
-		var shift: float = 0.0
-		if i > 0:
-			shift = -signf(_centers[i - 1].x - center.x) * lw * LABEL_SHIFT
-		draw_string(label_font, Vector2(center.x - lw * 0.5 + shift, label_top + label_font.get_ascent(label_px)), label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, label_px, _skin.color(&"ink_muted"))
+		# Beside the stop, its middle on the stop's center, space_m off the
+		# edge, on the side toward the middle of the map so it stays inside the
+		# content column and clear of the path, which leaves up and down.
+		var label_x: float = _label_x(center, side, lw)
+		var label_base: float = center.y + (label_font.get_ascent(label_px) - label_font.get_descent(label_px)) * 0.5
+		draw_string(label_font, Vector2(label_x, label_base), label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, label_px, _skin.color(&"ink_muted"))
 		if state == NEXT:
 			_draw_tag(center, side, label_font, label_px)
 
 
-## Extra depth under a face (Gumdrop's lip), so the label clears it.
+## Extra depth under a face (Gumdrop's lip),
 func _face_lip() -> float:
 	return 0.0
+
+
+func _label_x(center: Vector2, side: float, label_width: float) -> float:
+	var gap: float = _skin.num(&"space_m")
+	if center.x > _width * 0.5:
+		return center.x - side * 0.5 - gap - label_width
+	return center.x + side * 0.5 + gap
 
 
 func _draw_tag(center: Vector2, side: float, font: Font, font_px: int) -> void:

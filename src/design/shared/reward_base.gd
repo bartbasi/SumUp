@@ -50,6 +50,8 @@ var _word: String = ""
 var _old_word: String = ""
 var _mix_text: String = ""
 var _beat2: bool = false
+## The width of the first beat's pill, which the second beat keeps at least.
+var _first_w: float = 0.0
 var _want: PackedByteArray = PackedByteArray([0, 0, 0, 0])
 ## Presence of each item, 0 to 1 (more than 1 while a pop overshoots).
 var _item_p: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
@@ -242,6 +244,13 @@ func word_room() -> float:
 	if _dirty:
 		_relayout()
 	return _word_room
+
+
+## The bar behind the text, local (empty when the skin has none). For tests.
+func bar_rect() -> Rect2:
+	if _dirty:
+		_relayout()
+	return _bar
 
 
 ## The width of the word line at its fitted size.
@@ -504,6 +513,7 @@ func _plan(reward: ChainReward, commit: bool) -> float:
 
 func _start_play(reward: ChainReward) -> float:
 	_stop_motion()
+	_first_w = 0.0
 	_queued = null
 	_phase = Phase.PLAY
 	_leaving = false
@@ -685,6 +695,8 @@ func _relayout() -> void:
 		if _item_on[i] == 1:
 			others += _item_w[i]
 			count += 1
+	# A stacked layout needs a second line; with only the word showing it is one line.
+	two_line = two_line and count > 0
 	# The room of the word: the lane inside its padding, less everything beside it.
 	var inner: float = base.size.x - pad * 2.0
 	if two_line:
@@ -703,6 +715,10 @@ func _relayout() -> void:
 	_lane = base
 	if _compact(_beat2):
 		var wanted: float = minf(group_w + pad * 2.0, base.size.x)
+		if _beat2:
+			wanted = minf(maxf(wanted, _first_w), base.size.x)
+		elif _phase == Phase.PLAY:
+			_first_w = wanted
 		_lane = Rect2(base.position.x + (base.size.x - wanted) * 0.5, base.position.y, wanted, base.size.y)
 	# Vertical: one baseline, or two lines.
 	var face_cy: float = _lane.position.y + _face_height(_lane) * 0.5

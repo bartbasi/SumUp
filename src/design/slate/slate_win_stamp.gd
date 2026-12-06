@@ -6,6 +6,9 @@ extends "res://src/design/shared/win_stamp_base.gd"
 
 const SlateIcon: GDScript = preload("res://src/design/slate/slate_icon.gd")
 
+## The stamp tick's stroke in px.
+const TICK_STROKE: float = 6.0
+
 
 func _make_icon() -> SkinIcon:
 	return SlateIcon.new()
@@ -17,8 +20,17 @@ func _burst_total() -> float:
 	return maxf(float(spec.get("rule_time", 0.0)), (frames - 1.0) * float(spec.get("frame_gap", 0.0)) + float(spec.get("frame_time", 0.0)))
 
 
+func _icon_tick() -> bool:
+	return false
+
+
 func _paint_body(item: Control) -> void:
 	item.draw_rect(Rect2(Vector2.ZERO, item.size), _skin.color(&"lit"))
+	# The tick: half the stamp's side wide, a 6 px stroke, square ends.
+	var half: float = item.size.x * 0.25
+	var c: Vector2 = item.size * 0.5
+	var points: PackedVector2Array = PackedVector2Array([c + Vector2(-half, 0.0), c + Vector2(-half * 0.333, half * 0.667), c + Vector2(half, -half * 0.667)])
+	item.draw_polyline(points, _skin.color(&"ink_dark"), TICK_STROKE, false)
 
 
 func _draw_burst(_time: float) -> void:

@@ -189,3 +189,37 @@ func test_setup_with_nothing_and_any_order() -> void:
 		map.setup(skin, _moves())
 		map.set_states(PackedInt32Array([ChallengeProgress.StopState.NEXT]))
 		assert_true(map.preferred_height(1008.0) > 0.0, "%s has height" % skin_id)
+
+
+func _real_moves(mixed: bool) -> PackedInt32Array:
+	var moves: PackedInt32Array = PackedInt32Array()
+	for i: int in 30:
+		if mixed:
+			moves.append([3, 10, 5][i % 3])
+		else:
+			moves.append(3 if i < 10 else (5 if i < 20 else 10))
+	return moves
+
+
+func test_labels_stay_in_the_column_and_off_the_path() -> void:
+	for skin_id: StringName in SkinCatalog.IDS:
+		var skin: SkinData = SkinCatalog.get_skin(skin_id)
+		for mixed: bool in [false, true]:
+			for width: float in [904.0, 1080.0]:
+				var map: SkinMapView = UiKit.make_map_view(skin)
+				_made.append(map)
+				map.setup(skin, _real_moves(mixed))
+				map.size = Vector2(width, map.preferred_height(width))
+				map.notification(Control.NOTIFICATION_RESIZED)
+				map.set_states(_states(5))
+				var rects: Array[Rect2] = map.get("label_rects").call() as Array[Rect2]
+				assert_eq(rects.size(), 30, "%s one label per stop" % skin_id)
+				var margin: float = skin.num(&"board_margin")
+				var path: PackedVector2Array = map.get("path_points").call() as PackedVector2Array
+				for i: int in rects.size():
+					var rect: Rect2 = rects[i]
+					assert_true(rect.position.x >= margin and rect.end.x <= width - margin, "%s %s stop %d label inside the margins at %d" % [skin_id, mixed, i + 1, width])
+					var center: Vector2 = map.stop_center(i + 1)
+					assert_near(rect.get_center().y, center.y, 12.0, "%s label level with its stop" % skin_id)
+					for point: Vector2 in path:
+						assert_false(rect.grow(2.0).has_point(point), "%s %s stop %d label clear of the path" % [skin_id, mixed, i + 1])

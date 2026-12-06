@@ -50,6 +50,7 @@ func setup(skin: SkinData) -> void:
 	_tick.size = Vector2(tick_side, tick_side)
 	_tick.position = (Vector2(side, side) - Vector2(tick_side, tick_side)) * 0.5
 	_tick.set_color(_tick_color())
+	_tick.visible = _icon_tick()
 	_total = _timeline_total()
 	_t = _total
 	_apply()
@@ -97,6 +98,11 @@ func body_scale() -> float:
 
 func _make_icon() -> SkinIcon:
 	return null
+
+
+## Whether the tick is the icon; a skin that draws its own tick says false.
+func _icon_tick() -> bool:
+	return true
 
 
 func _tick_color() -> Color:
