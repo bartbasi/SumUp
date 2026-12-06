@@ -79,9 +79,10 @@ func test_chx_is_the_gdd_definition() -> void:
 	assert_true(def.line_chain(-1).is_empty(), "before the line")
 
 
-func test_the_catalog_before_part_two() -> void:
-	assert_eq(ChallengeCatalog.count(), 0, "no shipped stop yet")
-	assert_null(ChallengeCatalog.get_def(1), "stop 1 is null")
+func test_the_catalog_edges() -> void:
+	assert_eq(ChallengeCatalog.count(), 30, "30 shipped stops")
+	assert_not_null(ChallengeCatalog.get_def(1), "stop 1 exists")
+	assert_ne(ChallengeCatalog.get_def(1), ChallengeCatalog.get_def(1), "each call gives a new object")
 	assert_null(ChallengeCatalog.get_def(0), "stop 0 is null")
 	assert_null(ChallengeCatalog.get_def(31), "stop 31 is null")
 	assert_ne(ChallengeCatalog.test_def(), ChallengeCatalog.test_def(), "each call gives a new object")

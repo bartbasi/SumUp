@@ -1,17 +1,47 @@
 class_name ChallengeCatalog extends RefCounted
-## The shipped challenges (TH29). Part 1: no stop is shipped yet, so count()
-## is 0 and get_def() gives null. The 30 stops come from the generator.
+## The shipped challenges (TH29). The stops are fixed data in challenge_data.gd,
+## written by the generator in tools/challenges/java, never by hand (GDD 22.3).
+
+const Data := preload("res://src/core/challenge_data.gd")
 
 
 static func count() -> int:
-	return 0
+	return Data.STOPS.size()
 
 
-## The challenge of a stop, 1 to count(). null for anything else.
+## The challenge of a stop, 1 to count(): a fresh copy each call, so a caller
+## may change it. null for anything else.
 static func get_def(stop: int) -> ChallengeDef:
 	if stop < 1 or stop > count():
 		return null
-	return null
+	var row: Dictionary = Data.STOPS[stop - 1]
+	var def: ChallengeDef = ChallengeDef.new()
+	def.stop = int(row["stop"])
+	def.tier = int(row["tier"])
+	def.moves = int(row["moves"])
+	def.rows = int(row["rows"])
+	def.columns = ChallengeDef.COLUMNS
+	def.target = BigNum.from_int(int(row["target"]))
+	def.cells = _longs(row["cells"])
+	var queues: Array[PackedInt64Array] = []
+	for queue: Array in row["queues"]:
+		queues.append(_longs(queue))
+	def.queues = queues
+	var line: Array[PackedInt32Array] = []
+	for chain: Array in row["line"]:
+		var indexes: PackedInt32Array = PackedInt32Array()
+		for index: int in chain:
+			indexes.append(index)
+		line.append(indexes)
+	def.line = line
+	return def
+
+
+static func _longs(source: Array) -> PackedInt64Array:
+	var out: PackedInt64Array = PackedInt64Array()
+	for value: int in source:
+		out.append(value)
+	return out
 
 
 ## CHX of GDD 22.1, for tests in every area: a 4 row board, 2 moves, target 85.
