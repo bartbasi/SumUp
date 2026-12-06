@@ -101,7 +101,7 @@ static func lay_out(app: App, canvas: Vector2 = Vector2(1080.0, 2400.0)) -> void
 	if app.challenge_screen() != null:
 		var screen: ChallengeScreen = app.challenge_screen()
 		U.fit(screen, canvas)
-		screen.layout_in(Rect2(Vector2.ZERO, canvas), SafeArea.column_in(safe, app.skin))
+		screen.layout_in(Rect2(Vector2.ZERO, canvas), safe)
 	if app.game_screen() != null:
 		var game: GameScreen = app.game_screen()
 		U.fit(game, canvas)

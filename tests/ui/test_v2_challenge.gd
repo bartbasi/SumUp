@@ -478,10 +478,10 @@ func test_the_challenge_stack_fits_inside_the_column_in_every_skin_and_shape() -
 				var skin: SkinData = app.skin
 				var canvas: Vector2 = shape["canvas"]
 				var safe: Rect2 = shape["safe"]
-				var column: Rect2 = SafeArea.column_in(safe, skin)
 				var screen: ChallengeScreen = app.challenge_screen()
 				U.fit(screen, canvas)
-				screen.layout_in(Rect2(Vector2.ZERO, canvas), column)
+				screen.layout_in(Rect2(Vector2.ZERO, canvas), safe)
+				var column: Rect2 = screen.column_rect()
 				var label: String = "%s %d rows %s" % [skin_id, rows, canvas]
 				var board: Rect2 = Rect2(screen.board().position, screen.board().size)
 				var hud: Rect2 = Rect2(screen.hud().position, screen.hud().size)
@@ -496,8 +496,51 @@ func test_the_challenge_stack_fits_inside_the_column_in_every_skin_and_shape() -
 				assert_true(band.end.y <= next.position.y + 0.5, "%s: the band is above the Next tiles" % label)
 				assert_true(next.end.y <= board.position.y + 0.5, "%s: the Next tiles are above the board" % label)
 				assert_near(band.size.y, skin.num(&"reward_lane_height"), 0.01, "%s: the band is the lane's height" % label)
+				var margin: float = skin.num(&"board_margin")
+				assert_true(column.position.x >= safe.position.x - 0.5 and column.end.x <= safe.end.x + 0.5, "%s: the column is inside the safe width" % label)
+				assert_true(column.position.y >= safe.position.y - 0.5 and column.end.y <= safe.end.y + 0.5, "%s: and the safe height" % label)
+				assert_near(column.size.x, minf(safe.size.x, board.size.x + 2.0 * margin), 0.5, "%s: the column follows the board (15.18)" % label)
+				assert_true(board.size.x <= safe.size.x - 2.0 * margin + 0.5, "%s: the board is no wider than the safe width less the margins" % label)
+				assert_near(hud.size.y, screen.hud().preferred_height(), 0.5, "%s: the HUD keeps its preferred height" % label)
+				var free: float = safe.end.y - board.end.y
+				assert_near(free, 0.0, 0.5, "%s: the board sits on the safe bottom" % label)
+				if board.size.x < safe.size.x - 2.0 * margin - 1.0:
+					# Height bound: no dead height between the HUD and the band beyond the gap.
+					assert_near(band.position.y - hud.end.y, skin.num(&"space_s"), 1.0, "%s: no slack above the band when height bound" % label)
 				var pitch: float = (screen.next_tiles().get(&"_pitch") as float)
 				assert_true(pitch > 0.0, "%s: the Next tiles have the board's column pitch" % label)
+	_app = null if _app == null else _app
+
+
+func test_a_five_row_stop_gets_a_larger_tile_than_a_six_row_stop_on_the_smallest_phone() -> void:
+	var canvas: Vector2 = Vector2(1350.0, 2400.0)
+	var safe: Rect2 = Rect2(0.0, 90.0, 1350.0, 2130.0)
+	for skin_id: StringName in SkinCatalog.IDS:
+		var pitches: Dictionary[int, float] = {}
+		for rows: int in [5, 6]:
+			U.stop_app(_app)
+			U.remove_temp_dir(_dir)
+			_dir = U.make_temp_dir()
+			var settings: Settings = Settings.new()
+			settings.set_skin_id(skin_id)
+			U.save_game(_dir, null, 0, 0, settings)
+			var def: ChallengeDef = V.def_copy(1)
+			def.rows = rows
+			def.cells = PackedInt64Array()
+			for index: int in 5 * rows:
+				def.cells.append(1 if (index % 2 == 0) else 2)
+			def.cells[0] = 1
+			def.cells[1] = 1
+			var list: Array[ChallengeDef] = V.playable_defs()
+			list[0] = def
+			var app: App = _start(list)
+			_play_stop(app, 1)
+			var screen: ChallengeScreen = app.challenge_screen()
+			U.fit(screen, canvas)
+			screen.layout_in(Rect2(Vector2.ZERO, canvas), safe)
+			pitches[rows] = screen.next_tiles().get(&"_pitch") as float
+			print("tile pitch %s %d rows 1350 x 2400: %.1f" % [skin_id, rows, pitches[rows]])
+		assert_true(pitches[5] > pitches[6] + 1.0, "%s: 5 rows %.1f is larger than 6 rows %.1f" % [skin_id, pitches[5], pitches[6]])
 	_app = null if _app == null else _app
 
 

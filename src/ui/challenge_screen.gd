@@ -8,8 +8,9 @@ class_name ChallengeScreen extends Control
 ## coffee button. The backdrop fills the whole screen.
 ##
 ## The board takes the widest size inside board_margin for which the whole
-## stack fits; the HUD gets 40 percent of any slack (15.6), the rest sits
-## between the HUD and the band.
+## stack fits. The HUD keeps its preferred height; any slack on a width bound
+## screen sits between the HUD and the band. The content column follows the
+## board (15.18).
 ##
 ## Nothing shows before the board does: a move's score, moves left and Next
 ## tiles show at the board's move_started (which waits at the show gate until
@@ -35,6 +36,7 @@ var _preview: SkinTileView = null
 var _probe: SkinBoardView = null
 var _probe_key: String = ""
 var _band: Rect2 = Rect2()
+var _column: Rect2 = Rect2()
 var _stop_count: int = -1
 var _chain_preview: int = 0
 var _shown_score: BigNum = null
@@ -284,32 +286,38 @@ func _layout() -> void:
 		return
 	var screen: Rect2 = get_global_rect()
 	var safe: Rect2 = SafeArea.viewport_safe_rect(get_viewport())
-	layout_in(screen, SafeArea.column_in(safe, _skin))
+	layout_in(screen, safe)
 
 
-## Lays the screen out for its own rect and the content column, in the same
-## (global) coordinates. _layout calls it; tests call it with rects of their
-## own, since headless tests never enter the scene tree.
-func layout_in(screen: Rect2, column: Rect2) -> void:
+## Lays the screen out for its own rect and the safe area, in the same
+## (global) coordinates (15.18). The board gets the largest width at which the
+## HUD (at its preferred height), the reward band, the Next tiles and the board
+## fit the safe height with their gap, never wider than the safe width less 2 x
+## board_margin. The content column then follows this board: the smaller of the
+## safe width and the board width plus 2 x board_margin, centered. _layout
+## calls it; tests call it with rects of their own, since headless tests never
+## enter the scene tree.
+func layout_in(screen: Rect2, safe: Rect2) -> void:
 	if _skin == null or _hud == null or _next == null:
 		return
-	var inner: Rect2 = Rect2(column.position - screen.position, column.size)
 	var margin: float = _skin.num(&"board_margin")
 	var gap: float = _skin.num(&"space_s")
 	var hud_height: float = _hud.preferred_height()
 	var band: float = _skin.num(&"reward_lane_height")
 	var fixed: float = hud_height + band + gap
-	var width: float = maxf(0.0, inner.size.x - margin * 2.0)
-	if fixed + _stack_height(width) > inner.size.y:
-		width = _width_for(inner.size.y - fixed, width)
+	var width: float = maxf(0.0, safe.size.x - margin * 2.0)
+	if fixed + _stack_height(width) > safe.size.y:
+		width = _width_for(safe.size.y - fixed, width)
+	var column_width: float = minf(safe.size.x, width + margin * 2.0)
+	var inner: Rect2 = Rect2(safe.position.x + (safe.size.x - column_width) * 0.5 - screen.position.x, safe.position.y - screen.position.y, column_width, safe.size.y)
+	_column = Rect2(inner.position + screen.position, inner.size)
 	var board_height: float = _board.preferred_height(width)
 	var next_height: float = _next.preferred_height(width)
 	var board_top: float = inner.end.y - board_height
 	var next_top: float = board_top - next_height
 	var band_top: float = next_top - band
-	var slack: float = maxf(0.0, band_top - gap - inner.position.y - hud_height)
 	_hud.position = inner.position
-	_hud.size = Vector2(inner.size.x, maxf(0.0, minf(hud_height + slack * 0.4, band_top - gap - inner.position.y)))
+	_hud.size = Vector2(inner.size.x, maxf(0.0, minf(hud_height, band_top - gap - inner.position.y)))
 	_board.position = Vector2(inner.position.x + (inner.size.x - width) * 0.5, board_top)
 	_board.size = Vector2(width, board_height)
 	_next.position = Vector2(inner.position.x, next_top)
@@ -318,6 +326,11 @@ func layout_in(screen: Rect2, column: Rect2) -> void:
 	_line_up_columns()
 	_reward.set_areas(_global_of(Rect2(_board.position, _board.size), screen), _global_of(_band, screen))
 	_update_clear_rects(screen)
+
+
+## The content column this screen laid out in, in global coordinates. For tests.
+func column_rect() -> Rect2:
+	return _column
 
 
 ## The next tiles' x of the first column's center and the pitch, from a probe

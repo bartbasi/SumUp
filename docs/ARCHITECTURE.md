@@ -1376,7 +1376,7 @@ signal next_chosen()
 signal retry_chosen()
 signal map_chosen()
 func setup(skin: SkinData) -> void
-func show_result(status: ChallengeState.Status, stop: int, score: BigNum, target: BigNum, has_next: bool, count: int = 0) -> void   # count: the number of stops, for the "N of M" line
+func show_result(status: ChallengeState.Status, stop: int, score: BigNum, target: BigNum, has_next: bool, count: int = 0, all_beaten: bool = false) -> void   # count: the number of stops, for the "N of M" line. all_beaten: on a win with no next stop the line reads "All N beaten" (DESIGN_SYSTEM 15.18)
 
 class_name GameScreen                                      # gains a SkinReward, fed from the board's chain_reward_changed and move_started
 func reward() -> SkinReward
@@ -1397,6 +1397,8 @@ Flow, added to section 11:
 19. **Back button**, extending flow 10: an open card on the map closes first; on the map, back returns to the splash; on ChallengeScreen, back opens Pause; on ChallengeEndPanel, back goes to the map.
 20. **Skin switch** reaches MapScreen, ChallengeScreen, HighScoresPanel and ChallengeEndPanel through `apply_skin`, like every other screen.
 21. **Info** has 23 sections (IN1 to IN23); `content()` keeps its shape.
+22. **No Pause once a challenge has ended** (QA26-02, DM ruling 2026-12-06). From the commit that wins or loses a challenge until its end panel shows, the Pause button and Android back do nothing, so the player always sees the result. The phone's Home button still works, and the end panel shows on return.
+23. **Challenge board size** (DESIGN_SYSTEM 15.18). `ChallengeScreen.layout_in(screen: Rect2, safe: Rect2)` sizes its own board from the safe rect, not from the run's content column, and `column_rect() -> Rect2` gives the column that follows the board.
 
 The high score list shows dates as day, short month name and year ("5 Dec 2026"). Godot cannot read the phone's own date format, and this form reads the same everywhere.
 

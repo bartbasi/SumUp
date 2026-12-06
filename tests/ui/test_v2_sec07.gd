@@ -34,6 +34,23 @@ func test_real_date_takes_the_nearest_real_one() -> void:
 	assert_eq(App.real_date("-0001-01-01"), "2000-01-01", "a negative year")
 	assert_eq(App.real_date("10000-01-01"), "9999-12-31", "year 10000")
 	assert_eq(App.real_date("99999999-01-01"), "9999-12-31", "a far year")
+	assert_eq(App.real_date("9999999999-01-01"), "9999-12-31", "a 10 digit year")
+	assert_eq(App.real_date("%s-01-01" % "9".repeat(30)), "9999-12-31", "a 30 digit year")
+	assert_eq(App.real_date("%s-01-01" % "1".repeat(300)), "9999-12-31", "a 300 digit year")
+	assert_eq(App.real_date("+10000-01-01"), "2000-01-01", "a sign is unreadable")
+	assert_eq(App.real_date(" 10000-01-01"), "2000-01-01", "a space is unreadable")
+	assert_eq(App.real_date("1e5-01-01"), "2000-01-01", "not digits only")
+	assert_eq(App.real_date("9999-12-31"), "9999-12-31", "the last real date stays")
+
+
+func test_real_date_with_a_zero_padded_year() -> void:
+	# Not a real date (the list takes exactly four digits), so it never passes
+	# through. Its value decides: 2026 is not above 9999, so the nearest real
+	# date is the floor; a padded year that is above 9999 gives the ceiling.
+	assert_eq(App.real_date("0002026-01-01"), "2000-01-01", "padded 2026 is not a real date")
+	assert_eq(App.real_date("0010000-01-01"), "9999-12-31", "padded 10000 is above 9999")
+	assert_eq(App.real_date("%s9999-01-01" % "0".repeat(40)), "2000-01-01", "padded 9999 is not above 9999")
+	assert_eq(App.real_date("0000-00-00"), "2000-01-01", "all zeros")
 
 
 func test_the_app_hands_the_list_only_real_dates() -> void:

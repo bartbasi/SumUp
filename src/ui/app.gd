@@ -360,7 +360,13 @@ func _on_challenge_ended(status: ChallengeState.Status) -> void:
 	var panel: ChallengeEndPanel = _open_panel(CHALLENGE_END_SCENE) as ChallengeEndPanel
 	panel.setup(skin)
 	var has_next: bool = _def_of(def.stop + 1) != null
-	panel.show_result(status, def.stop, challenge_session.state.score, def.target, has_next, _defs().size())
+	var count: int = _defs().size()
+	var every: bool = count > 0
+	for stop: int in range(1, count + 1):
+		if not challenges.is_beaten(stop):
+			every = false
+			break
+	panel.show_result(status, def.stop, challenge_session.state.score, def.target, has_next, count, every)
 	panel.next_chosen.connect(_next_challenge)
 	panel.retry_chosen.connect(_retry_challenge)
 	panel.map_chosen.connect(_leave_to_map)
@@ -435,10 +441,23 @@ func _close_all_panels() -> void:
 		_close_panel(_panels.back())
 
 
+## QA26-02: true from the committing move of a challenge that ended (won or
+## lost) until its end panel shows. Pause cannot open then and back does
+## nothing, so the player always sees the result. A Pause already open cannot
+## be in this state: a commit cannot happen under an open panel.
+func _challenge_over() -> bool:
+	if _challenge == null or challenge_session == null:
+		return false
+	var attempt: ChallengeState = challenge_session.attempt()
+	return attempt != null and attempt.status != ChallengeState.Status.PLAYING
+
+
 ## Opens Pause over the play screen (flow 9). The drag and targeting are
 ## cancelled first. Ignored when a panel is already open.
 func open_pause() -> void:
 	if (_game == null and _challenge == null) or not _panels.is_empty():
+		return
+	if _challenge_over():
 		return
 	_interrupt()
 	var pause: PausePanel = _open_panel(PAUSE_SCENE) as PausePanel
@@ -565,9 +584,26 @@ static func real_date(text: String) -> String:
 	if HighScores.is_real_date(text):
 		return text
 	var head: String = text.get_slice("-", 0)
-	if not head.is_empty() and head.is_valid_int() and head.to_int() > HighScores.MAX_YEAR and head.length() <= 9:
+	if _year_above_max(head):
 		return "9999-12-31"
 	return "2000-01-01"
+
+
+## True for a year written in digits only that is above HighScores.MAX_YEAR,
+## however many digits it has. Compared as text (digit count after the leading
+## zeros, then by value), so a very long string is never turned into an int.
+static func _year_above_max(head: String) -> bool:
+	if head.is_empty():
+		return false
+	for position: int in head.length():
+		var code: int = head.unicode_at(position)
+		if code < 48 or code > 57:
+			return false
+	var digits: String = head.lstrip("0")
+	var limit: String = str(HighScores.MAX_YEAR)
+	if digits.length() != limit.length():
+		return digits.length() > limit.length()
+	return digits > limit
 
 
 ## New game confirmed in Pause (D-34): the discarded run enters the list,
@@ -726,6 +762,8 @@ func _on_back() -> void:
 	if top == null and _map != null:
 		if not _map.close_card():
 			_close_map()
+		return
+	if top == null and _challenge_over():
 		return
 	if top == null and (_game != null or _challenge != null):
 		open_pause()

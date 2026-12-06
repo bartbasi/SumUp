@@ -21,6 +21,7 @@ var _count: int = 0
 var _score: BigNum = null
 var _target: BigNum = null
 var _has_next: bool = false
+var _all_beaten: bool = false
 var _shown: bool = false
 var _title_label: Label = null
 var _score_label: Label = null
@@ -35,8 +36,12 @@ func setup(skin: SkinData) -> void:
 
 
 ## status is WON or one of the two losses. count is how many stops there are,
-## for the "Challenge 7 of 30" line (0 leaves the line out).
-func show_result(status: ChallengeState.Status, stop: int, score: BigNum, target: BigNum, has_next: bool, count: int = 0) -> void:
+## for the "Challenge 7 of 30" line (0 leaves the line out). all_beaten is true
+## when every stop is now beaten; with a win and no next stop the line then
+## reads "All 30 beaten" in the lit color (15.18). A win on the last stop with
+## earlier stops still open keeps "Challenge 30 of 30".
+func show_result(status: ChallengeState.Status, stop: int, score: BigNum, target: BigNum, has_next: bool, count: int = 0, all_beaten: bool = false) -> void:
+	_all_beaten = all_beaten
 	_status = status
 	_stop = stop
 	_count = count
@@ -123,7 +128,11 @@ func _fill(skin: SkinData) -> void:
 	if _count > 0:
 		var which: Label = UiParts.label(skin, &"CaptionLabel", "", align)
 		which.name = "Which"
-		which.text = UiCopy.challenge_title(skin, _stop, _count)
+		if won and not _has_next and _all_beaten:
+			which.text = skin.cased(&"label", Copy.ALL_BEATEN % _count)
+			which.add_theme_color_override(&"font_color", skin.color(&"lit"))
+		else:
+			which.text = UiCopy.challenge_title(skin, _stop, _count)
 		_content.add_child(which)
 	_score_label = UiParts.label(skin, &"BodyLabel", "", align)
 	_score_label.name = "Score"
