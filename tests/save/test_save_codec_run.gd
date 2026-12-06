@@ -40,8 +40,11 @@ func _list(values: PackedInt64Array) -> Array:
 func test_run_to_data_uses_the_documented_format() -> void:
 	var state: RunState = F.control_run()
 	var data: Dictionary = SaveCodec.run_to_data(state)
-	assert_eq(data.keys(), ["format", "columns", "rows", "cells", "score", "run_highest", "free_used", "best_at_start", "snapshot"], "exact keys in order")
-	assert_eq(data["format"], 2, "format")
+	assert_eq(data.keys(), ["format", "columns", "rows", "cells", "score", "run_highest", "free_used", "best_at_start", "chain_stars", "chain_free", "peak_score", "snapshot"], "exact keys in order")
+	assert_eq(data["format"], 3, "format")
+	assert_eq(data["chain_stars"], 0, "chain stars")
+	assert_eq(data["chain_free"], 0, "chain free boosters")
+	assert_eq(data["peak_score"], "41286", "peak score as a digit string")
 	assert_eq(data["columns"], 5, "columns")
 	assert_eq(data["rows"], 8, "rows")
 	assert_eq(data["cells"], _list(state.cells), "cells as exponents")
@@ -53,11 +56,13 @@ func test_run_to_data_uses_the_documented_format() -> void:
 	assert_eq(typeof(data["free_used"]), TYPE_INT, "written as an int")
 	assert_eq(data["best_at_start"], "38500", "Best Score when the run began as a digit string")
 	var snapshot: Dictionary = data["snapshot"]
-	assert_eq(snapshot.keys(), ["cells", "points"], "snapshot keys")
+	assert_eq(snapshot.keys(), ["cells", "points", "star", "free"], "snapshot keys")
+	assert_eq(snapshot["star"], 0, "snapshot star grant")
+	assert_eq(snapshot["free"], 0, "snapshot free grant")
 	assert_eq(snapshot["cells"], _list(F.board_d()), "snapshot cells as exponents")
 	assert_eq(snapshot["points"], "96", "snapshot points as a digit string")
-	assert_eq(SaveCodec.RUN_FORMAT, 2, "RUN_FORMAT constant")
-	assert_eq(SaveCodec.PROFILE_FORMAT, 1, "PROFILE_FORMAT constant")
+	assert_eq(SaveCodec.RUN_FORMAT, 3, "RUN_FORMAT constant")
+	assert_eq(SaveCodec.PROFILE_FORMAT, 2, "PROFILE_FORMAT constant")
 
 
 func test_run_to_data_without_snapshot_writes_null() -> void:
@@ -165,8 +170,8 @@ func test_round_trip_free_used_and_best_at_start() -> void:
 			assert_eq(CoreRules.free_held(loaded, _config), 2 - used, "%d used: free boosters held" % used)
 
 
-func test_documented_example_loads() -> void:
-	# Written by hand from docs/ARCHITECTURE.md section 10, not by run_to_data.
+func test_documented_format_2_example_loads() -> void:
+	# Written by hand from docs/ARCHITECTURE.md section 10 (format 2), not by run_to_data.
 	var text: String = """{
 	"format": 2,
 	"columns": 5,
@@ -183,6 +188,35 @@ func test_documented_example_loads() -> void:
 	var loaded: RunState = _load(JSON.parse_string(text))
 	assert_true(loaded != null, "the documented format loads")
 	assert_true(F.control_run().equals(loaded), "to the expected run")
+	if loaded != null:
+		assert_eq(loaded.chain_stars, 0, "no chain stars")
+		assert_eq(loaded.chain_free, 0, "no chain free boosters")
+		assert_true(loaded.peak_score.equals(loaded.score), "the peak score is the score")
+		assert_eq(loaded.snapshot_star, 0, "no star grant")
+		assert_eq(loaded.snapshot_free, 0, "no free grant")
+
+
+func test_documented_format_3_example_loads() -> void:
+	# Written by hand from docs/ARCHITECTURE.md 18.5. The example there has a free
+	# grant with chain_free 0, which D-57 refuses, so chain_free is 1 here.
+	var text: String = """{
+	"format": 3, "columns": 5, "rows": 8,
+	"cells": [1, 2, 10, 2, 1, 3, 4, 3, 4, 3, 1, 2, 1, 2, 1, 3, 4, 3, 4, 3,
+	          1, 2, 1, 2, 1, 3, 4, 3, 4, 3, 1, 2, 1, 2, 1, 3, 4, 3, 4, 3],
+	"score": "41286", "run_highest": 11, "free_used": 0, "best_at_start": "38500",
+	"chain_stars": 2, "chain_free": 1, "peak_score": "41286",
+	"snapshot": {"cells": [1, 2, 1, 2, 1, 3, 4, 3, 4, 3, 1, 2, 1, 2, 1, 3, 4, 3, 4, 3,
+	                       1, 2, 1, 2, 1, 3, 4, 3, 4, 3, 1, 2, 1, 2, 1, 3, 4, 3, 4, 3], "points": "118", "star": 1, "free": 1}
+}"""
+	var loaded: RunState = _load(JSON.parse_string(text))
+	assert_true(loaded != null, "the format 3 example loads")
+	if loaded != null:
+		assert_eq(loaded.chain_stars, 2, "chain stars")
+		assert_eq(loaded.chain_free, 1, "chain free boosters")
+		assert_eq(F.text(loaded.peak_score), "41286", "peak score")
+		assert_eq(loaded.snapshot_star, 1, "star grant")
+		assert_eq(loaded.snapshot_free, 1, "free grant")
+		assert_eq(F.text(loaded.snapshot_points), "118", "points")
 
 
 func test_a_format_1_file_still_loads() -> void:
@@ -209,28 +243,46 @@ func test_a_format_1_file_still_loads() -> void:
 
 
 func test_format_and_keys_must_match() -> void:
+	var format_2: Dictionary = _through_json(F.format_2_data(F.control_run()))
 	var format_1: Dictionary = _through_json(F.format_1_data(F.control_run()))
+	assert_true(_load(_control_data()) != null, "format 3 with exactly the format 3 keys")
+	assert_true(_load(format_2) != null, "format 2 with exactly the format 2 keys")
 	assert_true(_load(format_1) != null, "format 1 with exactly the format 1 keys")
-	var relabelled_2: Dictionary = format_1.duplicate(true)
-	relabelled_2["format"] = 2
-	assert_true(_load(relabelled_2) == null, "format 2 without the two new keys")
-	var relabelled_1: Dictionary = _control_data()
-	relabelled_1["format"] = 1
-	assert_true(_load(relabelled_1) == null, "format 1 with the two new keys")
+	# Each format with the keys of another one.
+	var relabelled: Dictionary = format_1.duplicate(true)
+	relabelled["format"] = 2
+	assert_true(_load(relabelled) == null, "format 2 with the format 1 keys")
+	relabelled["format"] = 3
+	assert_true(_load(relabelled) == null, "format 3 with the format 1 keys")
+	relabelled = format_2.duplicate(true)
+	relabelled["format"] = 3
+	assert_true(_load(relabelled) == null, "format 3 with the format 2 keys")
+	relabelled["format"] = 1
+	assert_true(_load(relabelled) == null, "format 1 with the format 2 keys")
+	relabelled = _control_data()
+	relabelled["format"] = 2
+	assert_true(_load(relabelled) == null, "format 2 with the format 3 keys")
+	relabelled["format"] = 1
+	assert_true(_load(relabelled) == null, "format 1 with the format 3 keys")
 	for key: String in ["free_used", "best_at_start"]:
 		var one_new_key: Dictionary = format_1.duplicate(true)
 		one_new_key[key] = _control_data()[key]
 		assert_true(_load(one_new_key) == null, "format 1 with only %s added" % key)
-		var one_missing: Dictionary = _control_data()
+		var one_missing: Dictionary = format_2.duplicate(true)
 		one_missing.erase(key)
 		assert_true(_load(one_missing) == null, "format 2 with %s missing" % key)
-	for format: Variant in [0, 3, -1, 1.5, 2.0000001, "2", true, null, INF, NAN]:
-		var data: Dictionary = _control_data()
-		data["format"] = format
-		assert_true(_load(data) == null, "format %s with format 2 keys" % str(format))
-		var old: Dictionary = format_1.duplicate(true)
-		old["format"] = format
-		assert_true(_load(old) == null, "format %s with format 1 keys" % str(format))
+	for key: String in ["chain_stars", "chain_free", "peak_score"]:
+		var one_new_key: Dictionary = format_2.duplicate(true)
+		one_new_key[key] = _control_data()[key]
+		assert_true(_load(one_new_key) == null, "format 2 with only %s added" % key)
+		var one_missing: Dictionary = _control_data()
+		one_missing.erase(key)
+		assert_true(_load(one_missing) == null, "format 3 with %s missing" % key)
+	for format: Variant in [0, 4, -1, 1.5, 2.0000001, 3.0000001, "3", true, null, INF, NAN]:
+		for keys: Dictionary in [_control_data(), format_2, format_1]:
+			var data: Dictionary = keys.duplicate(true)
+			data["format"] = format
+			assert_true(_load(data) == null, "format %s" % str(format))
 
 
 func test_whole_numbers_load_as_float_or_int() -> void:
@@ -251,10 +303,14 @@ func test_refuses_anything_but_an_object() -> void:
 
 
 func test_refuses_each_missing_key() -> void:
-	for key: String in ["format", "columns", "rows", "cells", "score", "run_highest", "free_used", "best_at_start", "snapshot"]:
+	for key: String in ["format", "columns", "rows", "cells", "score", "run_highest", "free_used", "best_at_start", "chain_stars", "chain_free", "peak_score", "snapshot"]:
 		var data: Dictionary = _control_data()
 		data.erase(key)
 		assert_true(_load(data) == null, "missing %s" % key)
+	for key: String in ["format", "columns", "rows", "cells", "score", "run_highest", "free_used", "best_at_start", "snapshot"]:
+		var data: Dictionary = _through_json(F.format_2_data(F.control_run()))
+		data.erase(key)
+		assert_true(_load(data) == null, "format 2 missing %s" % key)
 	for key: String in ["format", "columns", "rows", "cells", "score", "run_highest", "snapshot"]:
 		var data: Dictionary = _through_json(F.format_1_data(F.control_run()))
 		data.erase(key)
@@ -279,7 +335,7 @@ func test_refuses_extra_keys() -> void:
 
 func test_refuses_wrong_types_in_every_field() -> void:
 	var wrong: Dictionary = {
-		"format": ["2", true, null, [], {}, 1.5, 2.5, 1, 3, 0],
+		"format": ["3", true, null, [], {}, 1.5, 2.5, 1, 2, 0, 4],
 		"columns": ["5", true, null, [], {}, 5.5],
 		"rows": ["8", true, null, [], {}, 8.5],
 		"cells": ["1", 1, true, null, {}, [], [[1]]],
@@ -338,7 +394,7 @@ func test_refuses_wrong_board_size() -> void:
 		data["columns"] = pair.x
 		data["rows"] = pair.y
 		assert_true(_load(data) == null, "%d columns, %d rows" % [pair.x, pair.y])
-	for format: Variant in [0, 1, 3, -1, 1.0000001, 2.0000001]:
+	for format: Variant in [0, 1, 2, 4, -1, 1.0000001, 2.0000001, 3.0000001]:
 		var data: Dictionary = _control_data()
 		data["format"] = format
 		assert_true(_load(data) == null, "format %s" % str(format))
@@ -400,6 +456,7 @@ func test_accepts_digit_strings_at_the_limits() -> void:
 			"9223372036854775808", "18446744073709551616", "1".repeat(19748), top]:
 		var data: Dictionary = _control_data()
 		data["score"] = text
+		data["peak_score"] = text
 		var loaded: RunState = _load(data)
 		assert_true(loaded != null, "score \"%s\" loads" % text.left(30))
 		if loaded != null:

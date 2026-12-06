@@ -68,8 +68,8 @@ func _two_runs() -> void:
 
 ## profile.json at 2000 and profile.json.bak at 1000.
 func _two_profiles() -> void:
-	assert_true(_service.save_profile(Settings.new(), _records(1000)), "first profile save")
-	assert_true(_service.save_profile(Settings.new(), _records(2000)), "second profile save")
+	assert_true(_service.save_profile(Settings.new(), _records(1000), HighScores.new(), ChallengeProgress.new()), "first profile save")
+	assert_true(_service.save_profile(Settings.new(), _records(2000), HighScores.new(), ChallengeProgress.new()), "second profile save")
 	assert_true(FileAccess.file_exists(_profile_path() + ".bak"), "the .bak is there")
 
 
@@ -128,16 +128,16 @@ func test_unopenable_profile_does_not_use_the_bak_and_is_not_saved_over() -> voi
 	service.set_unopenable(_profile_path(), -1)
 	var settings: Settings = Settings.new()
 	var records: Records = Records.new()
-	service.load_profile(settings, records)
+	service.load_profile(settings, records, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(records.best_score), "0", "the older .bak is not used; values in memory stay")
 	assert_eq(records.best_tile, 0, "Best Tile stays too")
-	assert_false(service.save_profile(settings, records), "save_profile refuses to write over it")
-	assert_false(service.queue_profile(settings, records), "queue_profile refuses too")
+	assert_false(service.save_profile(settings, records, HighScores.new(), ChallengeProgress.new()), "save_profile refuses to write over it")
+	assert_false(service.queue_profile(settings, records, HighScores.new(), ChallengeProgress.new()), "queue_profile refuses too")
 	service.flush()
 	assert_eq(_snapshot(), before, "every profile file is exactly as it was, no temp file")
 	service.set_unopenable(_profile_path(), 0)
 	var later: Records = Records.new()
-	_reopen().load_profile(Settings.new(), later)
+	_reopen().load_profile(Settings.new(), later, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(later.best_score), "2000", "the next launch reads profile.json")
 
 
@@ -146,9 +146,9 @@ func test_profile_briefly_unopenable_is_read_after_a_retry() -> void:
 	var service: SaveService = _reopen()
 	service.set_unopenable(_profile_path(), 4)
 	var records: Records = Records.new()
-	service.load_profile(Settings.new(), records)
+	service.load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(records.best_score), "2000", "the last of five tries opens profile.json")
-	assert_true(service.save_profile(Settings.new(), _records(3000)), "saving is not blocked")
+	assert_true(service.save_profile(Settings.new(), _records(3000), HighScores.new(), ChallengeProgress.new()), "saving is not blocked")
 
 
 func test_run_unopenable_on_every_try_gives_up_quickly() -> void:
@@ -180,20 +180,20 @@ func test_unopenable_run_temp_blocks_like_the_real_file() -> void:
 
 func test_unopenable_profile_temp_blocks_like_the_real_file() -> void:
 	_two_profiles()
-	F.write_text(_profile_path() + ".tmp", F.to_text(SaveCodec.profile_to_data(Settings.new(), _records(3000))))
+	F.write_text(_profile_path() + ".tmp", F.to_text(SaveCodec.profile_to_data(Settings.new(), _records(3000), HighScores.new(), ChallengeProgress.new())))
 	var before: Dictionary = _snapshot()
 	var service: SaveService = _reopen()
 	service.set_unopenable(_profile_path() + ".tmp", -1)
 	var records: Records = Records.new()
-	service.load_profile(Settings.new(), records)
+	service.load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(records.best_score), "0", "neither profile.json nor the .bak is used")
-	assert_false(service.save_profile(Settings.new(), records), "save_profile refuses")
-	assert_false(service.queue_profile(Settings.new(), records), "queue_profile refuses")
+	assert_false(service.save_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new()), "save_profile refuses")
+	assert_false(service.queue_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new()), "queue_profile refuses")
 	service.flush()
 	assert_eq(_snapshot(), before, "every profile file is exactly as it was")
 	service.set_unopenable(_profile_path() + ".tmp", 0)
 	var later: Records = Records.new()
-	_reopen().load_profile(Settings.new(), later)
+	_reopen().load_profile(Settings.new(), later, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(later.best_score), "3000", "the next launch reads the temp file")
 
 

@@ -357,7 +357,7 @@ func _first_launch() -> void:
 	if skin_id != SkinCatalog.DEFAULT_ID:
 		var settings: Settings = Settings.new()
 		settings.set_skin_id(skin_id)
-		SaveService.new(_folder).save_profile(settings, Records.new())
+		SaveService.new(_folder).save_profile(settings, Records.new(), HighScores.new(), ChallengeProgress.new())
 	_app = APP_SCENE.instantiate() as App
 	_app.save_folder = _folder
 	add_child(_app)

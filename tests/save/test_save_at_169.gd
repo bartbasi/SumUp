@@ -79,7 +79,7 @@ func _assert_refused(text: String, label: String) -> void:
 func _assert_profile_untouched(label: String) -> void:
 	assert_eq(F.read_bytes(_profile_path()), _profile_bytes, "%s: profile file untouched" % label)
 	var records: Records = Records.new()
-	SaveService.new(_dir).load_profile(Settings.new(), records)
+	SaveService.new(_dir).load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(records.best_score), "5000", "%s: Best Score 5,000 kept" % label)
 	assert_eq(records.best_tile, 9, "%s: Best Tile 512 kept" % label)
 
@@ -93,10 +93,10 @@ func _load_profile_with(best_score: String, best_tile: int) -> Array:
 	F.write_text(_profile_path(), text)
 	var records: Records = Records.new()
 	var start: int = Time.get_ticks_msec()
-	SaveService.new(_dir).load_profile(Settings.new(), records)
+	SaveService.new(_dir).load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	var spent: int = Time.get_ticks_msec() - start
 	assert_true(spent < QUICK_MSEC, "profile judged in %d ms" % spent)
-	return [records, SaveCodec.data_to_profile(JSON.parse_string(text), Settings.new(), Records.new())]
+	return [records, SaveCodec.data_to_profile(JSON.parse_string(text), Settings.new(), Records.new(), HighScores.new(), ChallengeProgress.new())]
 
 
 func test_at_169_a_a_cell_at_the_tile_ceiling() -> void:
@@ -124,6 +124,7 @@ func test_at_169_c_the_largest_score() -> void:
 	var expected: RunState = F.run(F.with_cell(F.board_d(), Vector2i(2, 0), 10), _top(), F.board_d(), 96, 11, 0, 38500)
 	var data: Dictionary = _control_data()
 	data["score"] = _top().to_decimal()
+	data["peak_score"] = data["score"]
 	assert_eq((data["score"] as String).length(), 19748, "19,748 digits")
 	_assert_loads(data, expected, "(c) score 2^65600 minus 1")
 
@@ -197,7 +198,7 @@ func test_at_169_j_old_build_files_load_unchanged_and_play_on() -> void:
 	F.write_text(_profile_path(), OLD_PROFILE_TEXT)
 	var settings: Settings = Settings.new()
 	var records: Records = Records.new()
-	_service.load_profile(settings, records)
+	_service.load_profile(settings, records, HighScores.new(), ChallengeProgress.new())
 	var state: RunState = _service.load_run(_config)
 	assert_true(state != null, "(j) the old run loads")
 	if state == null:
@@ -211,11 +212,21 @@ func test_at_169_j_old_build_files_load_unchanged_and_play_on() -> void:
 	assert_eq(records.best_tile, 62, "(j) Best Tile 2^62")
 	assert_false(settings.sound_on, "(j) sound off")
 	assert_eq(settings.skin_id, &"nova", "(j) Nova")
-	# Nothing changed, so saving writes the same bytes back.
+	# Nothing changed, so saving writes the same values back, now as run format 3
+	# and profile format 2 (the bytes differ by the new keys).
 	assert_true(_service.save_run(state), "(j) saves again")
-	assert_true(_service.save_profile(settings, records), "(j) the profile saves again")
-	assert_eq(F.read_text(_run_path()), run_text, "(j) run.json byte for byte the same")
-	assert_eq(F.read_text(_profile_path()), OLD_PROFILE_TEXT, "(j) profile.json byte for byte the same")
+	assert_true(_service.save_profile(settings, records, HighScores.new(), ChallengeProgress.new()), "(j) the profile saves again")
+	var run_old: Dictionary = JSON.parse_string(run_text)
+	var run_new: Dictionary = JSON.parse_string(F.read_text(_run_path()))
+	assert_eq(int(run_new["format"]), 3, "(j) run format 3")
+	for key: String in run_old:
+		if key != "format":
+			assert_eq(run_new[key], run_old[key], "(j) run key %s unchanged" % key)
+	var profile_old: Dictionary = JSON.parse_string(OLD_PROFILE_TEXT)
+	var profile_new: Dictionary = JSON.parse_string(F.read_text(_profile_path()))
+	assert_eq(int(profile_new["format"]), 2, "(j) profile format 2")
+	assert_eq(profile_new["settings"], profile_old["settings"], "(j) settings unchanged")
+	assert_eq(profile_new["records"], profile_old["records"], "(j) records unchanged")
 	# Its chain whose points pass the old limit now commits.
 	var rng: RunRandom = RunRandom.new()
 	rng.set_seed(169)
@@ -263,16 +274,18 @@ func test_three_fields_at_the_ceiling_in_one_file() -> void:
 	var data: Dictionary = _control_data()
 	var digits: String = _ceiling().to_decimal()
 	data["score"] = digits
+	data["peak_score"] = digits
 	data["best_at_start"] = digits
 	(data["snapshot"] as Dictionary)["points"] = digits
 	_assert_refused(F.to_text(data), "every number at 2^65600")
 	var top: String = _top().to_decimal()
 	var valid: Dictionary = _control_data()
 	valid["score"] = top
+	valid["peak_score"] = top
 	valid["best_at_start"] = top
 	(valid["snapshot"] as Dictionary)["points"] = top
 	var text: String = F.to_text(valid)
-	assert_true(text.length() > 3 * 19748 and text.length() < SaveService.MAX_BYTES, "about 60 KB, under the cap")
+	assert_true(text.length() > 4 * 19748 and text.length() < SaveService.MAX_BYTES, "about 80 KB, under the cap")
 	assert_true(_load_text(text, "every number at 2^65600 minus 1") != null, "the largest valid file loads")
 
 

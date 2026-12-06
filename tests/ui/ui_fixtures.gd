@@ -64,7 +64,7 @@ static func save_game(folder: String, state: RunState, best_score: Variant = 0, 
 	var records: Records = Records.new()
 	records.best_score = best
 	records.best_tile = best_tile
-	service.save_profile(settings if settings != null else Settings.new(), records)
+	service.save_profile(settings if settings != null else Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 
 
 static func board_d() -> PackedInt64Array:

@@ -63,7 +63,7 @@ func _records(best_score: int) -> Records:
 
 
 func _profile_text(best_score: int) -> String:
-	return F.to_text(SaveCodec.profile_to_data(Settings.new(), _records(best_score)))
+	return F.to_text(SaveCodec.profile_to_data(Settings.new(), _records(best_score), HighScores.new(), ChallengeProgress.new()))
 
 
 ## A fresh service on the same folder, as after the app restarts.
@@ -79,7 +79,7 @@ func _loaded_score() -> int:
 
 func _loaded_best_score() -> int:
 	var records: Records = Records.new()
-	_service.load_profile(Settings.new(), records)
+	_service.load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	return records.best_score.to_int()
 
 
@@ -103,15 +103,15 @@ func _save_two_runs() -> void:
 
 
 func _save_two_profiles() -> void:
-	assert_true(_service.save_profile(Settings.new(), _records(5000)), "profile A saved")
-	assert_true(_service.save_profile(Settings.new(), _records(9000)), "profile B saved")
+	assert_true(_service.save_profile(Settings.new(), _records(5000), HighScores.new(), ChallengeProgress.new()), "profile A saved")
+	assert_true(_service.save_profile(Settings.new(), _records(9000), HighScores.new(), ChallengeProgress.new()), "profile B saved")
 
 
 # Making the copy
 
 func test_the_first_save_makes_no_bak() -> void:
 	assert_true(_service.save_run(_state(111)), "run saved")
-	assert_true(_service.save_profile(Settings.new(), _records(5000)), "profile saved")
+	assert_true(_service.save_profile(Settings.new(), _records(5000), HighScores.new(), ChallengeProgress.new()), "profile saved")
 	assert_false(FileAccess.file_exists(_run_bak()), "no run .bak")
 	assert_false(FileAccess.file_exists(_profile_bak()), "no profile .bak")
 
@@ -138,12 +138,12 @@ func test_queued_saves_keep_a_bak_too() -> void:
 
 func test_a_file_loaded_as_valid_becomes_the_bak_after_a_restart() -> void:
 	assert_true(_service.save_run(_state(111)), "A saved")
-	assert_true(_service.save_profile(Settings.new(), _records(5000)), "profile A saved")
+	assert_true(_service.save_profile(Settings.new(), _records(5000), HighScores.new(), ChallengeProgress.new()), "profile A saved")
 	_reopen()
 	assert_eq(_loaded_score(), 111, "A loads")
 	assert_eq(_loaded_best_score(), 5000, "profile A loads")
 	assert_true(_service.save_run(_state(222)), "B saved")
-	assert_true(_service.save_profile(Settings.new(), _records(9000)), "profile B saved")
+	assert_true(_service.save_profile(Settings.new(), _records(9000), HighScores.new(), ChallengeProgress.new()), "profile B saved")
 	assert_eq(F.read_text(_run_bak()), _text_of(111), "A is the run .bak")
 	assert_eq(F.read_text(_profile_bak()), _profile_text(5000), "profile A is the .bak")
 
@@ -187,7 +187,7 @@ func test_a_damaged_profile_loads_the_bak() -> void:
 		_reopen()
 		var settings: Settings = Settings.new()
 		var records: Records = Records.new()
-		_service.load_profile(settings, records)
+		_service.load_profile(settings, records, HighScores.new(), ChallengeProgress.new())
 		assert_eq(F.text(records.best_score), "5000", "%s profile.json: Best Score from the .bak" % what)
 		assert_eq(records.best_tile, 11, "%s profile.json: Best Tile from the .bak" % what)
 
@@ -202,12 +202,12 @@ func test_a_missing_run_loads_the_bak() -> void:
 
 func test_a_profile_with_one_bad_field_loads_the_bak() -> void:
 	_save_two_profiles()
-	var data: Dictionary = SaveCodec.profile_to_data(Settings.new(), _records(9000))
+	var data: Dictionary = SaveCodec.profile_to_data(Settings.new(), _records(9000), HighScores.new(), ChallengeProgress.new())
 	(data["records"] as Dictionary)["best_tile"] = 65536
 	F.write_text(_profile_path(), F.to_text(data))
 	_reopen()
 	var records: Records = Records.new()
-	_service.load_profile(Settings.new(), records)
+	_service.load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(records.best_score), "5000", "the whole .bak is used, not part of each")
 	assert_eq(records.best_tile, 11, "Best Tile from the .bak")
 
@@ -304,10 +304,10 @@ func test_a_damaged_profile_bak_is_refused() -> void:
 	var bad: Dictionary[String, PackedByteArray] = _damaged(_profile_text(5000))
 	bad["over 256 KB"] = F.padded(_profile_text(5000), SaveService.MAX_BYTES + 1).to_utf8_buffer()
 	bad["nested too deep"] = ("[".repeat(40) + "]".repeat(40)).to_utf8_buffer()
-	var negative: Dictionary = SaveCodec.profile_to_data(Settings.new(), _records(5000))
+	var negative: Dictionary = SaveCodec.profile_to_data(Settings.new(), _records(5000), HighScores.new(), ChallengeProgress.new())
 	(negative["records"] as Dictionary)["best_score"] = "-1"
 	bad["negative Best Score"] = F.to_text(negative).to_utf8_buffer()
-	var high: Dictionary = SaveCodec.profile_to_data(Settings.new(), _records(5000))
+	var high: Dictionary = SaveCodec.profile_to_data(Settings.new(), _records(5000), HighScores.new(), ChallengeProgress.new())
 	(high["records"] as Dictionary)["best_tile"] = 65536
 	bad["Best Tile out of range"] = F.to_text(high).to_utf8_buffer()
 	for what: String in bad:
@@ -316,7 +316,7 @@ func test_a_damaged_profile_bak_is_refused() -> void:
 		_reopen()
 		var settings: Settings = Settings.new()
 		var records: Records = Records.new()
-		_service.load_profile(settings, records)
+		_service.load_profile(settings, records, HighScores.new(), ChallengeProgress.new())
 		assert_eq(F.text(records.best_score), "0", "%s .bak: default Best Score" % what)
 		assert_eq(records.best_tile, 0, "%s .bak: default Best Tile" % what)
 		assert_true(settings.sound_on, "%s .bak: default sound" % what)
@@ -324,12 +324,12 @@ func test_a_damaged_profile_bak_is_refused() -> void:
 
 
 func test_a_damaged_profile_with_part_valid_keeps_that_part_when_the_bak_is_bad() -> void:
-	var data: Dictionary = SaveCodec.profile_to_data(Settings.new(), _records(9000))
+	var data: Dictionary = SaveCodec.profile_to_data(Settings.new(), _records(9000), HighScores.new(), ChallengeProgress.new())
 	(data["records"] as Dictionary)["best_tile"] = 65536
 	F.write_text(_profile_path(), F.to_text(data))
 	F.write_text(_profile_bak(), "")
 	var records: Records = Records.new()
-	_service.load_profile(Settings.new(), records)
+	_service.load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(records.best_score), "9000", "the valid part of profile.json is kept, as before")
 	assert_eq(records.best_tile, 0, "the bad part is the default")
 
@@ -382,7 +382,7 @@ func _at_154_b() -> RunState:
 ## run.json cut off part way. No temp file.
 @warning_ignore("integer_division")
 func _at_154_setup() -> PackedByteArray:
-	assert_true(_service.save_profile(Settings.new(), _records(20000)), "the profile")
+	assert_true(_service.save_profile(Settings.new(), _records(20000), HighScores.new(), ChallengeProgress.new()), "the profile")
 	assert_true(_service.save_run(_at_154_a()), "run A saved")
 	assert_true(_service.save_run(_at_154_b()), "run B saved")
 	var b_text: String = F.read_text(_run_path())

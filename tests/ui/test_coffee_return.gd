@@ -110,7 +110,7 @@ func _read(folder: String) -> Dictionary:
 	var service: SaveService = SaveService.new(folder)
 	var settings: Settings = Settings.new()
 	var records: Records = Records.new()
-	service.load_profile(settings, records)
+	service.load_profile(settings, records, HighScores.new(), ChallengeProgress.new())
 	return {"run": service.load_run(GameConfig.new()), "settings": settings, "records": records}
 
 

@@ -216,7 +216,7 @@ func test_launch_folds_the_saved_run_into_the_records() -> void:
 	assert_eq(app.splash_screen().best_score_text(), "7,000", "on the splash")
 	var records: Records = Records.new()
 	U.settle(app)
-	SaveService.new(_dir).load_profile(Settings.new(), records)
+	SaveService.new(_dir).load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	assert_eq(U.text(records.best_score), "7000", "and saved")
 
 

@@ -60,8 +60,8 @@ func test_run_file_is_plain_json_in_the_documented_format() -> void:
 	assert_eq(DirAccess.get_files_at(_dir), PackedStringArray(["run.json"]), "only run.json, in the folder given")
 	var data: Variant = JSON.parse_string(F.read_text(_run_path()))
 	assert_eq(typeof(data), TYPE_DICTIONARY, "a JSON object")
-	assert_eq((data as Dictionary).keys(), ["format", "columns", "rows", "cells", "score", "run_highest", "free_used", "best_at_start", "snapshot"], "exact keys")
-	assert_eq((data as Dictionary)["format"], 2, "format 2")
+	assert_eq((data as Dictionary).keys(), ["format", "columns", "rows", "cells", "score", "run_highest", "free_used", "best_at_start", "chain_stars", "chain_free", "peak_score", "snapshot"], "exact keys")
+	assert_eq((data as Dictionary)["format"], 3, "format 3")
 	assert_eq(typeof((data as Dictionary)["score"]), TYPE_STRING, "score is a digit string")
 	assert_eq(typeof((data as Dictionary)["best_at_start"]), TYPE_STRING, "best_at_start is a digit string")
 
@@ -83,7 +83,7 @@ func test_delete_run() -> void:
 func test_delete_run_keeps_the_profile() -> void:
 	var records: Records = Records.new()
 	records.best_score = BigNum.from_int(5000)
-	_service.save_profile(Settings.new(), records)
+	_service.save_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	_service.save_run(F.control_run())
 	_service.delete_run()
 	assert_true(FileAccess.file_exists(_profile_path()), "profile kept")
@@ -131,10 +131,10 @@ func test_at_44_and_at_94_profile_persists_across_a_restart() -> void:
 	var records: Records = Records.new()
 	records.best_score = BigNum.from_int(123456)
 	records.best_tile = 14
-	assert_true(_service.save_profile(settings, records), "saved")
+	assert_true(_service.save_profile(settings, records, HighScores.new(), ChallengeProgress.new()), "saved")
 	var loaded_settings: Settings = Settings.new()
 	var loaded_records: Records = Records.new()
-	_reopened().load_profile(loaded_settings, loaded_records)
+	_reopened().load_profile(loaded_settings, loaded_records, HighScores.new(), ChallengeProgress.new())
 	assert_false(loaded_settings.sound_on, "sound off after reopening")
 	assert_eq(loaded_settings.skin_id, &"nova", "chosen skin after reopening")
 	assert_eq(F.text(loaded_records.best_score), "123456", "Best Score kept")
@@ -144,7 +144,7 @@ func test_at_44_and_at_94_profile_persists_across_a_restart() -> void:
 func test_at_94_first_launch_has_sound_on_and_the_default_skin() -> void:
 	var settings: Settings = Settings.new()
 	var records: Records = Records.new()
-	_service.load_profile(settings, records)
+	_service.load_profile(settings, records, HighScores.new(), ChallengeProgress.new())
 	assert_true(settings.sound_on, "sound on at first launch")
 	assert_eq(settings.skin_id, &"gumdrop", "default skin")
 	assert_eq(F.text(records.best_score), "0", "Best Score 0 before the first run")
@@ -156,7 +156,7 @@ func test_profile_with_a_bad_part_keeps_its_good_parts() -> void:
 	F.write_text(_profile_path(), "{\"format\": 1, \"settings\": {\"sound_on\": false, \"skin\": \"NOPE\"}, \"records\": {\"best_score\": \"5000\", \"best_tile\": 65536}}")
 	var settings: Settings = Settings.new()
 	var records: Records = Records.new()
-	_service.load_profile(settings, records)
+	_service.load_profile(settings, records, HighScores.new(), ChallengeProgress.new())
 	assert_false(settings.sound_on, "valid sound kept")
 	assert_eq(settings.skin_id, &"gumdrop", "invalid skin uses the default")
 	assert_eq(F.text(records.best_score), "5000", "valid Best Score kept")
@@ -165,8 +165,8 @@ func test_profile_with_a_bad_part_keeps_its_good_parts() -> void:
 
 
 func test_save_profile_refuses_null() -> void:
-	assert_false(_service.save_profile(null, Records.new()), "no settings")
-	assert_false(_service.save_profile(Settings.new(), null), "no records")
+	assert_false(_service.save_profile(null, Records.new(), HighScores.new(), ChallengeProgress.new()), "no settings")
+	assert_false(_service.save_profile(Settings.new(), null, HighScores.new(), ChallengeProgress.new()), "no records")
 	assert_false(FileAccess.file_exists(_profile_path()), "nothing written")
 
 
@@ -177,12 +177,12 @@ func test_a_folder_outside_user_is_refused() -> void:
 	for folder: String in ["res://", "user://../escape", "C:/sumup_save_test"]:
 		var service: SaveService = SaveService.new(folder)
 		assert_false(service.save_run(F.control_run()), "%s: no run saved" % folder)
-		assert_false(service.save_profile(Settings.new(), Records.new()), "%s: no profile saved" % folder)
+		assert_false(service.save_profile(Settings.new(), Records.new(), HighScores.new(), ChallengeProgress.new()), "%s: no profile saved" % folder)
 		assert_true(service.load_run(_config) == null, "%s: no run loaded" % folder)
 		assert_false(service.has_run(), "%s: no run" % folder)
 		service.delete_run()
 		var settings: Settings = Settings.new()
-		service.load_profile(settings, Records.new())
+		service.load_profile(settings, Records.new(), HighScores.new(), ChallengeProgress.new())
 		assert_true(settings.sound_on, "%s: defaults" % folder)
 	assert_false(FileAccess.file_exists("res://run.json"), "nothing written to res://")
 	assert_false(DirAccess.dir_exists_absolute("C:/sumup_save_test"), "nothing written outside user://")
@@ -215,7 +215,7 @@ func test_at_65_and_at_93_only_the_run_itself_is_saved() -> void:
 	var state: RunState = F.plain_run()
 	_service.save_run(state)
 	var data: Dictionary = JSON.parse_string(F.read_text(_run_path()))
-	assert_eq(data.size(), 9, "nine fields, none for targeting or a drag")
+	assert_eq(data.size(), 12, "twelve fields, none for targeting or a drag")
 	var loaded: RunState = _reopened().load_run(_config)
 	assert_true(state.equals(loaded), "board and score as before")
 
@@ -240,10 +240,10 @@ func test_at_91_resume_after_the_app_is_killed() -> void:
 	records.best_score = BigNum.from_int(50000)
 	records.best_tile = 11
 	_service.save_run(state)
-	_service.save_profile(settings, records)
+	_service.save_profile(settings, records, HighScores.new(), ChallengeProgress.new())
 	var reopened: SaveService = _reopened()
 	var loaded_records: Records = Records.new()
-	reopened.load_profile(Settings.new(), loaded_records)
+	reopened.load_profile(Settings.new(), loaded_records, HighScores.new(), ChallengeProgress.new())
 	var loaded: RunState = reopened.load_run(_config)
 	assert_true(loaded != null, "the run resumes")
 	assert_eq(loaded.cells, state.cells, "same board")

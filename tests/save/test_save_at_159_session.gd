@@ -31,7 +31,7 @@ func after_each() -> void:
 func test_at_159_a_chain_commits_through_the_session() -> void:
 	var records: Records = Records.new()
 	var settings: Settings = Settings.new()
-	_service.load_profile(settings, records)
+	_service.load_profile(settings, records, HighScores.new(), ChallengeProgress.new())
 	var saved: RunState = _service.load_run(_config)
 	assert_true(saved != null, "Bart's run loads")
 	if saved == null:
@@ -53,11 +53,11 @@ func test_at_159_a_chain_commits_through_the_session() -> void:
 	assert_eq(F.text(session.state.score), SCORE_AFTER, "the old score plus 2^51, exactly")
 	assert_eq(F.text(session.records.best_score), SCORE_AFTER, "Best Score follows live")
 	assert_true(_service.save_run(session.state), "the run saves")
-	assert_true(_service.save_profile(settings, session.records), "the records save")
+	assert_true(_service.save_profile(settings, session.records, HighScores.new(), ChallengeProgress.new()), "the records save")
 	var reopened: SaveService = SaveService.new(_dir)
 	var again: RunState = reopened.load_run(_config)
 	assert_true(again != null and session.state.equals(again), "and reload the same")
 	var loaded_records: Records = Records.new()
-	reopened.load_profile(Settings.new(), loaded_records)
+	reopened.load_profile(Settings.new(), loaded_records, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(loaded_records.best_score), SCORE_AFTER, "Best Score saved")
 	assert_eq(loaded_records.best_tile, 56, "Best Tile still 2^56")

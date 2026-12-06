@@ -88,8 +88,8 @@ func test_the_run_loads_exactly_as_saved() -> void:
 func test_the_profile_loads_exactly_as_saved() -> void:
 	var settings: Settings = Settings.new()
 	var records: Records = Records.new()
-	_service.load_profile(settings, records)
-	var problems: PackedStringArray = SaveCodec.data_to_profile(_file_data(PROFILE_FIXTURE), Settings.new(), Records.new())
+	_service.load_profile(settings, records, HighScores.new(), ChallengeProgress.new())
+	var problems: PackedStringArray = SaveCodec.data_to_profile(_file_data(PROFILE_FIXTURE), Settings.new(), Records.new(), HighScores.new(), ChallengeProgress.new())
 	assert_eq(problems.size(), 0, "fully valid: %s" % ", ".join(problems))
 	assert_true(settings.sound_on, "sound on")
 	assert_eq(settings.skin_id, &"slate", "Slate")
@@ -97,16 +97,34 @@ func test_the_profile_loads_exactly_as_saved() -> void:
 	assert_eq(records.best_tile, 56, "Best Tile 2^56")
 
 
-func test_saving_writes_back_byte_for_byte_the_same() -> void:
+func test_saving_writes_back_the_same_values() -> void:
+	# Since version 2 the files are written as run format 3 and profile format 2,
+	# so the bytes differ by the new keys. Every old value must be the same
+	# (the full check is in test_save_version_2_fixtures.gd).
 	var settings: Settings = Settings.new()
 	var records: Records = Records.new()
-	_service.load_profile(settings, records)
+	_service.load_profile(settings, records, HighScores.new(), ChallengeProgress.new())
 	var state: RunState = _service.load_run(_config)
 	assert_true(state != null, "loads")
 	assert_true(_service.save_run(state), "the run saves again")
-	assert_true(_service.save_profile(settings, records), "the profile saves again")
-	assert_eq(F.read_bytes(_dir.path_join("run.json")), _fixture(RUN_FIXTURE), "run.json is the same bytes")
-	assert_eq(F.read_bytes(_dir.path_join("profile.json")), _fixture(PROFILE_FIXTURE), "profile.json is the same bytes")
+	assert_true(_service.save_profile(settings, records, HighScores.new(), ChallengeProgress.new()), "the profile saves again")
+	var run_old: Dictionary = _file_data(RUN_FIXTURE)
+	var run_new: Dictionary = JSON.parse_string(F.read_text(_dir.path_join("run.json")))
+	for key: String in run_old:
+		if key == "format":
+			assert_eq(int(run_new[key]), 3, "run format 3")
+		elif key == "snapshot":
+			var before: Dictionary = run_old[key]
+			var after: Dictionary = run_new[key]
+			assert_eq(after["cells"], before["cells"], "snapshot cells")
+			assert_eq(after["points"], before["points"], "snapshot points")
+		else:
+			assert_eq(run_new[key], run_old[key], "run key %s" % key)
+	var profile_old: Dictionary = _file_data(PROFILE_FIXTURE)
+	var profile_new: Dictionary = JSON.parse_string(F.read_text(_dir.path_join("profile.json")))
+	assert_eq(int(profile_new["format"]), 2, "profile format 2")
+	assert_eq(profile_new["settings"], profile_old["settings"], "settings")
+	assert_eq(profile_new["records"], profile_old["records"], "records")
 	var again: RunState = SaveService.new(_dir).load_run(_config)
 	assert_true(again != null and state.equals(again), "and loads back the same")
 
@@ -131,7 +149,7 @@ func test_the_move_check_and_the_highlight_find_moves() -> void:
 
 func test_a_chain_of_two_50s_commits_past_the_old_limit() -> void:
 	var records: Records = Records.new()
-	_service.load_profile(Settings.new(), records)
+	_service.load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	var state: RunState = _service.load_run(_config)
 	assert_true(state != null, "loads")
 	if state == null:
@@ -150,13 +168,13 @@ func test_a_chain_of_two_50s_commits_past_the_old_limit() -> void:
 	assert_eq(state.value_at(Vector2i(2, 1)), 51, "the result is 2^51 on the last tile")
 	assert_eq(F.text(records.best_score), SCORE_AFTER, "Best Score follows it live")
 	assert_true(_service.save_run(state), "the new run saves")
-	assert_true(_service.save_profile(Settings.new(), records), "the new records save")
+	assert_true(_service.save_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new()), "the new records save")
 	var again: RunState = SaveService.new(_dir).load_run(_config)
 	assert_true(again != null and state.equals(again), "and reload the same")
 	var data: Dictionary = JSON.parse_string(F.read_text(_dir.path_join("run.json")))
 	assert_eq(data["score"], SCORE_AFTER, "the file holds the new score as digits")
 	var loaded_records: Records = Records.new()
-	SaveService.new(_dir).load_profile(Settings.new(), loaded_records)
+	SaveService.new(_dir).load_profile(Settings.new(), loaded_records, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(loaded_records.best_score), SCORE_AFTER, "the profile holds the new Best Score")
 
 

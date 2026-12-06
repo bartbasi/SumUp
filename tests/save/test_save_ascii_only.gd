@@ -59,7 +59,7 @@ func _run_bytes(score: int) -> PackedByteArray:
 func _profile_bytes(best_score: int) -> PackedByteArray:
 	var records: Records = Records.new()
 	records.best_score = BigNum.from_int(best_score)
-	return F.to_text(SaveCodec.profile_to_data(Settings.new(), records)).to_utf8_buffer()
+	return F.to_text(SaveCodec.profile_to_data(Settings.new(), records, HighScores.new(), ChallengeProgress.new())).to_utf8_buffer()
 
 
 ## bytes with its first tab (whitespace, so the JSON stays valid apart from
@@ -77,7 +77,7 @@ func _loaded_score() -> int:
 
 func _loaded_best_score() -> int:
 	var records: Records = Records.new()
-	_service.load_profile(Settings.new(), records)
+	_service.load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	return records.best_score.to_int()
 
 
@@ -153,8 +153,8 @@ func test_256_kb_of_high_bytes_is_refused_fast_and_quietly() -> void:
 func test_a_non_ascii_skin_id_is_never_written() -> void:
 	var settings: Settings = Settings.new()
 	settings.set_skin_id(StringName("g" + String.chr(0xFC) + "mdrop"))
-	assert_false(_service.save_profile(settings, Records.new()), "save_profile refuses")
-	assert_false(_service.queue_profile(settings, Records.new()), "queue_profile refuses")
+	assert_false(_service.save_profile(settings, Records.new(), HighScores.new(), ChallengeProgress.new()), "save_profile refuses")
+	assert_false(_service.queue_profile(settings, Records.new(), HighScores.new(), ChallengeProgress.new()), "queue_profile refuses")
 	_service.flush()
 	assert_false(FileAccess.file_exists(_profile_path()), "nothing written")
 	assert_false(FileAccess.file_exists(_profile_path() + ".tmp"), "no temp file")

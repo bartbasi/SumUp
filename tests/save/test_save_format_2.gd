@@ -61,17 +61,17 @@ func _assert_refused_as_at_95(label: String) -> void:
 	assert_true(_reloaded() == null, "%s: nothing to continue after a restart" % label)
 	assert_eq(F.read_bytes(_profile_path()), profile_bytes, "%s: profile file untouched" % label)
 	var records: Records = Records.new()
-	SaveService.new(_dir).load_profile(Settings.new(), records)
+	SaveService.new(_dir).load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(records.best_score), "5000", "%s: Best Score kept" % label)
 	assert_eq(records.best_tile, 9, "%s: Best Tile 512 kept" % label)
 
 
 # The file
 
-func test_a_run_is_written_as_format_2() -> void:
+func test_a_run_is_written_as_format_3() -> void:
 	assert_true(_service.save_run(_late_run(1)), "saved")
 	var data: Dictionary = JSON.parse_string(F.read_text(_run_path()))
-	assert_eq(data["format"], 2, "format 2")
+	assert_eq(data["format"], 3, "format 3")
 	assert_eq(data["free_used"], 1, "free boosters used")
 	assert_eq(data["best_at_start"], "2000000", "Best Score when the run began, as a digit string")
 	assert_eq(data["run_highest"], 17, "run highest 131072 as exponent 17")
@@ -100,21 +100,21 @@ func test_a_format_1_run_saved_again_keeps_its_meaning() -> void:
 	loaded.best_at_start = BigNum.from_int(50000)    # as GameSession.resume does with the loaded Best Score
 	assert_true(_service.save_run(loaded), "once known, it saves")
 	var data: Dictionary = JSON.parse_string(F.read_text(_run_path()))
-	assert_eq(data["format"], 2, "as format 2")
+	assert_eq(data["format"], 3, "as format 3")
 	var again: RunState = _reloaded()
 	assert_true(again != null and loaded.equals(again), "and loads back the same")
 	assert_eq(F.text(again.best_at_start) if again != null else "", "50000", "with the loaded Best Score")
 	assert_eq(again.free_used if again != null else -1, 0, "and 0 free boosters used")
 
 
-func test_the_profile_stays_format_1() -> void:
+func test_the_profile_is_written_as_format_2() -> void:
 	var records: Records = Records.new()
 	records.best_score = BigNum.from_int(96520)
 	records.best_tile = 12
-	assert_true(_service.save_profile(Settings.new(), records), "saved")
+	assert_true(_service.save_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new()), "saved")
 	var data: Dictionary = JSON.parse_string(F.read_text(_profile_path()))
-	assert_eq(data["format"], 1, "profile format 1")
-	assert_eq(data.keys(), ["format", "settings", "records"], "profile keys unchanged")
+	assert_eq(data["format"], 2, "profile format 2")
+	assert_eq(data.keys(), ["format", "settings", "records", "high_scores", "challenges"], "profile keys")
 
 
 # AT-125 (save half)
@@ -230,7 +230,7 @@ func _at_145_run(best_at_start: int) -> RunState:
 func _at_145_loaded(data: Dictionary) -> RunState:
 	var records: Records = Records.new()
 	records.best_score = BigNum.from_int(5000)
-	_service.save_profile(Settings.new(), records)
+	_service.save_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	_write_run(data)
 	return _service.load_run(_config)
 

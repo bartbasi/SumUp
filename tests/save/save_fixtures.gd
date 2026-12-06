@@ -160,10 +160,26 @@ static func plain_run() -> RunState:
 	return run(with_cell(board_d(), Vector2i(0, 0), 5), 1500, PackedInt64Array(), 0, 0, 0, 1000)
 
 
-## A run file as a build before D-46 wrote it: format 1, without free_used and
-## best_at_start. Built from state's format 2 data, with ints as from code.
-static func format_1_data(state: RunState) -> Dictionary:
+## A run file as a build before version 2 wrote it: format 2, without the chain
+## counts, the peak score and the snapshot grants. Built from state's format 3
+## data, with ints as from code.
+static func format_2_data(state: RunState) -> Dictionary:
 	var data: Dictionary = SaveCodec.run_to_data(state)
+	data["format"] = 2
+	data.erase("chain_stars")
+	data.erase("chain_free")
+	data.erase("peak_score")
+	if data["snapshot"] != null:
+		var snapshot: Dictionary = data["snapshot"]
+		snapshot.erase("star")
+		snapshot.erase("free")
+	return data
+
+
+## A run file as a build before D-46 wrote it: format 1, without free_used and
+## best_at_start either.
+static func format_1_data(state: RunState) -> Dictionary:
+	var data: Dictionary = format_2_data(state)
 	data["format"] = 1
 	data.erase("free_used")
 	data.erase("best_at_start")

@@ -48,7 +48,7 @@ func test_a_blocked_profile_is_logged_once() -> void:
 	var profile_path: String = _dir.path_join(SaveService.PROFILE_FILE)
 	var blocked: SaveService = SaveService.new(_dir)
 	blocked.set_unopenable(profile_path, -1)
-	blocked.load_profile(Settings.new(), Records.new())
+	blocked.load_profile(Settings.new(), Records.new(), HighScores.new(), ChallengeProgress.new())
 	_app.save = blocked
 	for i: int in 4:
 		_app.settings.set_sound_on(i % 2 == 1)

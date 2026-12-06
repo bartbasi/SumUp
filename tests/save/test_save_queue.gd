@@ -52,9 +52,9 @@ func test_reads_wait_for_queued_writes() -> void:
 	assert_true(_service.has_run(), "has_run waits too")
 	var records: Records = Records.new()
 	records.best_score = BigNum.from_int(777)
-	_service.queue_profile(Settings.new(), records)
+	_service.queue_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	var read: Records = Records.new()
-	_service.load_profile(Settings.new(), read)
+	_service.load_profile(Settings.new(), read, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(read.best_score), "777", "load_profile sees the queued profile")
 
 
@@ -130,14 +130,14 @@ func test_many_saves_and_reads_interleaved_stay_consistent() -> void:
 		if step % 2 == 0:
 			var records: Records = Records.new()
 			records.best_score = BigNum.from_int(step)
-			_service.queue_profile(Settings.new(), records)
+			_service.queue_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 		if step % 7 == 0:
 			var loaded: RunState = _service.load_run(_config)
 			assert_true(loaded != null and loaded.score.to_int() == step, "step %d reads its own save" % step)
 	_service.flush()
 	assert_eq(_on_disk().score.to_int(), 200, "the last run")
 	var read: Records = Records.new()
-	SaveService.new(_dir).load_profile(Settings.new(), read)
+	SaveService.new(_dir).load_profile(Settings.new(), read, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(read.best_score), "200", "the last profile")
 	assert_false(FileAccess.file_exists(_run_path() + ".tmp"), "no temp file left")
 

@@ -49,6 +49,9 @@ var quit_handler: Callable = Callable()
 
 var config: GameConfig = null
 var records: Records = null
+## Version 2 (D-51, D-55): the high score list and the beaten challenges. Loaded with the profile and saved with it.
+var high_scores: HighScores = null
+var challenges: ChallengeProgress = null
 var settings: Settings = null
 var save: SaveService = null
 var audio: AudioService = null
@@ -85,9 +88,11 @@ func start() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	config = GameConfig.new()
 	records = Records.new()
+	high_scores = HighScores.new()
+	challenges = ChallengeProgress.new()
 	settings = Settings.new()
 	save = SaveService.new(save_folder)
-	save.load_profile(settings, records)
+	save.load_profile(settings, records, high_scores, challenges)
 	skin = SkinCatalog.get_skin(settings.skin_id)
 	if skin.id != settings.skin_id:
 		settings.set_skin_id(skin.id)
@@ -293,7 +298,7 @@ func _ask_new_game() -> void:
 func _on_save_requested() -> void:
 	if session.is_run_in_progress():
 		_note_run_save(save.queue_run(session.state))
-	_note_profile_save(save.queue_profile(settings, records))
+	_note_profile_save(save.queue_profile(settings, records, high_scores, challenges))
 
 
 ## The run and the profile, written now after anything queued; the run only
@@ -302,7 +307,7 @@ func _on_save_requested() -> void:
 func _save_all() -> void:
 	if session.is_run_in_progress():
 		_note_run_save(save.save_run(session.state))
-	_note_profile_save(save.save_profile(settings, records))
+	_note_profile_save(save.save_profile(settings, records, high_scores, challenges))
 
 
 ## Logs the first of a row of failed run saves.
@@ -348,7 +353,7 @@ func _on_sound_changed(on: bool) -> void:
 
 
 func _queue_profile() -> void:
-	_note_profile_save(save.queue_profile(settings, records))
+	_note_profile_save(save.queue_profile(settings, records, high_scores, challenges))
 
 
 func _on_skin_changed(skin_id: StringName) -> void:

@@ -62,12 +62,12 @@ func _half(text: String) -> String:
 func _profile_text(best_score: int) -> String:
 	var records: Records = Records.new()
 	records.best_score = BigNum.from_int(best_score)
-	return F.to_text(SaveCodec.profile_to_data(Settings.new(), records))
+	return F.to_text(SaveCodec.profile_to_data(Settings.new(), records, HighScores.new(), ChallengeProgress.new()))
 
 
 func _loaded_best_score() -> int:
 	var records: Records = Records.new()
-	_service.load_profile(Settings.new(), records)
+	_service.load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	return records.best_score.to_int()
 
 
@@ -75,7 +75,7 @@ func _loaded_best_score() -> int:
 
 func test_a_save_leaves_only_the_real_files() -> void:
 	assert_true(_service.save_run(_old_run()), "run saved")
-	assert_true(_service.save_profile(Settings.new(), Records.new()), "profile saved")
+	assert_true(_service.save_profile(Settings.new(), Records.new(), HighScores.new(), ChallengeProgress.new()), "profile saved")
 	var files: PackedStringArray = DirAccess.get_files_at(_dir)
 	files.sort()
 	assert_eq(files, PackedStringArray(["profile.json", "run.json"]), "no temp files left")

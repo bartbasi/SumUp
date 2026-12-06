@@ -677,6 +677,7 @@ Two JSON files in `user://`. JSON only, written and read with Godot's JSON class
 - The run file is written as format 2.
 - A format 1 run file (from builds before D-46) has exactly the format 1 keys, without the two new ones. It loads with `free_used` 0, so its stars and free boosters appear on load (GDD 15.1), and with `best_at_start` -1.
 - The profile stays format 1.
+- Version 2 (section 18.5) makes the run file format 3 and the profile format 2. Formats 1 and 2 of the run and format 1 of the profile still load.
 - A state with `best_at_start` -1 is never written: `save_run` and `queue_run` return false and the last good file stays. GameSession sets it in `_init`, `start_new_run()` and `resume()`, so a session's state never holds -1; tests/boosters proves it, because a refused save during play would lose the run.
 
 `user://profile.json`, kept forever:
@@ -1289,7 +1290,7 @@ SkinHud does not change shape: `set_stars` now gets S, and the after lift reward
 {
   "format": 3, "columns": 5, "rows": 8, "cells": ["... 40 exponents ..."],
   "score": "41286", "run_highest": 11, "free_used": 0, "best_at_start": "38500",
-  "chain_stars": 2, "chain_free": 0, "peak_score": "41286",
+  "chain_stars": 2, "chain_free": 1, "peak_score": "41286",
   "snapshot": {"cells": ["..."], "points": "118", "star": 1, "free": 1}
 }
 ```
@@ -1316,7 +1317,7 @@ func queue_profile(settings: Settings, records: Records, high_scores: HighScores
 func load_profile(settings: Settings, records: Records, high_scores: HighScores, progress: ChallengeProgress) -> void
 ```
 
-All four are required arguments, so no caller can write a profile that silently drops the list. Every other save rule of section 10 holds unchanged (JSON only, ASCII, size cap, atomic writes, newest copy, last good copy, unopenable files).
+All four are required arguments, so no caller can write a profile that silently drops the list. `data_to_profile` also takes an optional last argument `stop_count: int = -1`; -1 reads `ChallengeCatalog.count()`. `SaveService.set_stop_count(count: int)` is a test hook that passes a count through, so tests can load a beaten list against 30 stops. Every other save rule of section 10 holds unchanged (JSON only, ASCII, size cap, atomic writes, newest copy, last good copy, unopenable files).
 
 ### 18.6 Board (src/board/, board-input-dev)
 

@@ -57,7 +57,7 @@ func _load_profile(bytes: PackedByteArray) -> Array:
 	F.write_bytes(_profile_path(), bytes)
 	var settings: Settings = Settings.new()
 	var records: Records = Records.new()
-	_service.load_profile(settings, records)
+	_service.load_profile(settings, records, HighScores.new(), ChallengeProgress.new())
 	return [settings, records]
 
 
@@ -214,22 +214,27 @@ func test_run_extra_and_missing_keys() -> void:
 	var extra: Dictionary = _control_data()
 	extra["phase"] = "targeting"
 	_assert_run_text_refused(F.to_text(extra), "extra key")
-	for key: String in ["format", "columns", "rows", "cells", "score", "run_highest", "free_used", "best_at_start", "snapshot"]:
+	for key: String in ["format", "columns", "rows", "cells", "score", "run_highest", "free_used", "best_at_start", "chain_stars", "chain_free", "peak_score", "snapshot"]:
 		var data: Dictionary = _control_data()
 		data.erase(key)
 		_assert_run_text_refused(F.to_text(data), "missing %s" % key)
 
 
 func test_run_format_and_keys_that_do_not_match() -> void:
-	var old_keys_new_format: Dictionary = F.format_1_data(F.control_run())
-	old_keys_new_format["format"] = 2
-	_assert_run_text_refused(F.to_text(old_keys_new_format), "format 2 with the format 1 keys")
-	var new_keys_old_format: Dictionary = _control_data()
-	new_keys_old_format["format"] = 1
-	_assert_run_text_refused(F.to_text(new_keys_old_format), "format 1 with the format 2 keys")
-	var future: Dictionary = _control_data()
-	future["format"] = 3
-	_assert_run_text_refused(F.to_text(future), "format 3")
+	var cases: Dictionary = {
+		"format 2 with the format 1 keys": [F.format_1_data(F.control_run()), 2],
+		"format 3 with the format 1 keys": [F.format_1_data(F.control_run()), 3],
+		"format 1 with the format 2 keys": [F.format_2_data(F.control_run()), 1],
+		"format 3 with the format 2 keys": [F.format_2_data(F.control_run()), 3],
+		"format 1 with the format 3 keys": [_control_data(), 1],
+		"format 2 with the format 3 keys": [_control_data(), 2],
+		"format 4": [_control_data(), 4],
+		"format 0": [_control_data(), 0],
+	}
+	for label: String in cases:
+		var data: Dictionary = (cases[label][0] as Dictionary).duplicate(true)
+		data["format"] = cases[label][1]
+		_assert_run_text_refused(F.to_text(data), label)
 
 
 func test_run_wrong_types_through_a_file() -> void:
@@ -323,8 +328,8 @@ func test_profile_hostile_files_give_defaults() -> void:
 	with_nul.append_array("x".to_utf8_buffer())
 	_assert_profile_defaults(with_nul, "NUL after a valid profile")
 	var wrong_format: Dictionary = _good_profile_data()
-	wrong_format["format"] = 2
-	_assert_profile_defaults(F.to_text(wrong_format).to_utf8_buffer(), "format 2")
+	wrong_format["format"] = 3
+	_assert_profile_defaults(F.to_text(wrong_format).to_utf8_buffer(), "format 3")
 
 
 func test_profile_256_kb_limit_is_exact() -> void:

@@ -165,7 +165,7 @@ func test_at_92_a_move_is_saved_as_soon_as_it_resolves() -> void:
 	assert_true(app.session.state.equals(_saved_run()), "the saved run already has the move")
 	assert_eq(U.text(_saved_run().score), "4", "with its points")
 	var records: Records = Records.new()
-	_service().load_profile(Settings.new(), records)
+	_service().load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	assert_eq(U.text(records.best_score), "4", "and the records")
 
 
@@ -625,7 +625,7 @@ func _at_154_two_runs_then_damage() -> void:
 	var records: Records = Records.new()
 	records.best_score = BigNum.from_int(20000)
 	records.best_tile = 10
-	service.save_profile(Settings.new(), records)
+	service.save_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	service.save_run(U.run(U.board_p(), 19000, PackedInt64Array(), 0, 0, 0, 18000))
 	service.save_run(U.run(U.with_cell(U.board_p(), Vector2i(0, 0), 6), 20000, PackedInt64Array(), 0, 0, 0, 18000))
 	var text: String = U.SaveFixtures.read_text(_dir.path_join("run.json"))

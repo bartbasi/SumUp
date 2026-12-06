@@ -53,7 +53,7 @@ func _assert_profile_untouched(label: String) -> void:
 	assert_eq(F.read_bytes(_profile_path()), _profile_bytes, "%s: profile file untouched" % label)
 	var settings: Settings = Settings.new()
 	var records: Records = Records.new()
-	SaveService.new(_dir).load_profile(settings, records)
+	SaveService.new(_dir).load_profile(settings, records, HighScores.new(), ChallengeProgress.new())
 	assert_eq(F.text(records.best_score), "5000", "%s: Best Score 5,000 kept" % label)
 	assert_eq(records.best_tile, 9, "%s: Best Tile 512 kept" % label)
 
@@ -68,7 +68,7 @@ func _assert_refused(text: String, label: String) -> void:
 	_assert_profile_untouched(label)
 	# The next game is a new run.
 	var records: Records = Records.new()
-	SaveService.new(_dir).load_profile(Settings.new(), records)
+	SaveService.new(_dir).load_profile(Settings.new(), records, HighScores.new(), ChallengeProgress.new())
 	var rng: RunRandom = RunRandom.new()
 	rng.set_seed(95)
 	var fresh: RunState = RunRules.new_run(rng, records, _config)

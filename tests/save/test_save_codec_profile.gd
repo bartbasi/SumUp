@@ -42,7 +42,7 @@ func _good_data() -> Dictionary:
 
 
 func _apply(data: Variant) -> PackedStringArray:
-	return SaveCodec.data_to_profile(data, _settings, _records)
+	return SaveCodec.data_to_profile(data, _settings, _records, HighScores.new(), ChallengeProgress.new())
 
 
 func _assert_defaults(message: String) -> void:
@@ -68,15 +68,17 @@ func test_profile_to_data_uses_the_documented_format() -> void:
 	var records: Records = Records.new()
 	records.best_score = BigNum.from_int(96520)
 	records.best_tile = 12
-	var data: Dictionary = SaveCodec.profile_to_data(settings, records)
-	assert_eq(data.keys(), ["format", "settings", "records"], "top level keys")
-	assert_eq(data["format"], 1, "format")
+	var data: Dictionary = SaveCodec.profile_to_data(settings, records, HighScores.new(), ChallengeProgress.new())
+	assert_eq(data.keys(), ["format", "settings", "records", "high_scores", "challenges"], "top level keys")
+	assert_eq(data["format"], 2, "format")
+	assert_eq(data["high_scores"], [], "an empty list")
+	assert_eq(data["challenges"], [], "nothing beaten")
 	assert_eq(data["settings"], {"sound_on": false, "skin": "nova"}, "settings")
 	assert_eq(data["records"], {"best_score": "96520", "best_tile": 12}, "records")
 
 
 func test_profile_to_data_writes_best_tile_0_for_no_tile() -> void:
-	var data: Dictionary = SaveCodec.profile_to_data(Settings.new(), Records.new())
+	var data: Dictionary = SaveCodec.profile_to_data(Settings.new(), Records.new(), HighScores.new(), ChallengeProgress.new())
 	assert_eq(data["records"], {"best_score": "0", "best_tile": 0}, "fresh records")
 	assert_eq(data["settings"], {"sound_on": true, "skin": "gumdrop"}, "fresh settings")
 
@@ -85,8 +87,12 @@ func test_round_trip_profile() -> void:
 	var problems: PackedStringArray = _apply(_good_data())
 	assert_eq(problems.size(), 0, "a valid profile has no problems: %s" % ", ".join(problems))
 	_assert_good_values("loaded")
-	var again: Dictionary = JSON.parse_string(F.to_text(SaveCodec.profile_to_data(_settings, _records)))
-	assert_eq(again, _good_data(), "writes back the same data")
+	var again: Dictionary = JSON.parse_string(F.to_text(SaveCodec.profile_to_data(_settings, _records, HighScores.new(), ChallengeProgress.new())))
+	var expected: Dictionary = _good_data()
+	expected["format"] = 2.0
+	expected["high_scores"] = []
+	expected["challenges"] = []
+	assert_eq(again, expected, "writes back the same data, as format 2")
 
 
 func test_round_trip_profile_extremes() -> void:
@@ -95,20 +101,20 @@ func test_round_trip_profile_extremes() -> void:
 	var top: BigNum = F.pow2_plus(config.max_score_bits, -1)
 	records.best_score = top
 	records.best_tile = config.max_exponent
-	var data: Variant = JSON.parse_string(F.to_text(SaveCodec.profile_to_data(Settings.new(), records)))
+	var data: Variant = JSON.parse_string(F.to_text(SaveCodec.profile_to_data(Settings.new(), records, HighScores.new(), ChallengeProgress.new())))
 	assert_eq(_apply(data).size(), 0, "valid at the ceiling (AT-169 (g))")
 	assert_true(_records.best_score.equals(top), "Best Score 2^65600 minus 1 exactly")
 	assert_eq(_records.best_tile, 65535, "Best Tile 2^65535")
 	before_each()
 	records.best_score = BigNum.from_int(INT64_MAX).add(BigNum.from_int(1))
 	records.best_tile = 63
-	_apply(JSON.parse_string(F.to_text(SaveCodec.profile_to_data(Settings.new(), records))))
+	_apply(JSON.parse_string(F.to_text(SaveCodec.profile_to_data(Settings.new(), records, HighScores.new(), ChallengeProgress.new()))))
 	assert_eq(F.text(_records.best_score), "9223372036854775808", "Best Score 2^63, past the old limit")
 	assert_eq(_records.best_tile, 63, "Best Tile 2^63, past the old limit")
 
 
-func test_documented_example_loads() -> void:
-	# Written by hand from docs/ARCHITECTURE.md section 10.
+func test_documented_format_1_example_loads() -> void:
+	# Written by hand from docs/ARCHITECTURE.md section 10 (format 1).
 	var text: String = "{\"format\": 1, \"settings\": {\"sound_on\": true, \"skin\": \"gumdrop\"}, \"records\": {\"best_score\": \"96520\", \"best_tile\": 12}}"
 	var problems: PackedStringArray = _apply(JSON.parse_string(text))
 	assert_eq(problems.size(), 0, "no problems")
@@ -127,8 +133,8 @@ func test_non_object_applies_nothing() -> void:
 		_assert_defaults(type_string(typeof(value)))
 
 
-func test_format_must_be_1() -> void:
-	for value: Variant in [0, 2, -1, 1.5, "1", true, null, [], {}, INF, NAN]:
+func test_format_must_be_1_or_2() -> void:
+	for value: Variant in [0, 3, -1, 1.5, "1", true, null, [], {}, INF, NAN]:
 		var data: Dictionary = _good_data()
 		data["format"] = value
 		assert_false(_apply(data).is_empty(), "format %s reported" % str(value))
@@ -311,7 +317,7 @@ func test_settings_signals_fire_only_for_real_changes() -> void:
 
 
 func test_null_objects_do_not_crash() -> void:
-	var problems: PackedStringArray = SaveCodec.data_to_profile(_good_data(), null, null)
+	var problems: PackedStringArray = SaveCodec.data_to_profile(_good_data(), null, null, HighScores.new(), ChallengeProgress.new())
 	assert_eq(problems.size(), 0, "valid data, nothing to apply it to")
-	var data: Dictionary = SaveCodec.profile_to_data(null, null)
+	var data: Dictionary = SaveCodec.profile_to_data(null, null, HighScores.new(), ChallengeProgress.new())
 	assert_eq(data["records"], {"best_score": "0", "best_tile": 0}, "null objects write defaults")

@@ -144,6 +144,8 @@ var _blocked: Dictionary[String, bool] = {}
 ## For tests only: opens that fail, by path. A count above 0 fails that many
 ## more opens; -1 fails every open.
 var _unopenable: Dictionary[String, int] = {}
+## For tests only: the stop count of the beaten list check; -1 means the catalog's.
+var _stop_count: int = -1
 
 
 ## directory must be inside user://. Tests pass a temp folder there. Any other
@@ -222,6 +224,12 @@ func set_hold(on: bool) -> void:
 	_hold = on
 	if not on:
 		_start_writer()
+
+
+## For tests only: the number of challenge stops the reachability check of the
+## beaten list uses. -1 (the default) means ChallengeCatalog.count().
+func set_stop_count(count: int) -> void:
+	_stop_count = count
 
 
 ## SEC-04, for tests only. The next failures reads of the file at path fail
@@ -314,29 +322,34 @@ func has_run() -> bool:
 	return FileAccess.file_exists(main_path) or FileAccess.file_exists(main_path + TEMP_SUFFIX) or FileAccess.file_exists(main_path + BACKUP_SUFFIX)
 
 
-## Writes the profile now, after any queued write.
-func save_profile(settings: Settings, records: Records) -> bool:
-	if _directory.is_empty() or _blocked.has(PROFILE_FILE) or settings == null or records == null:
+## Writes the profile now, after any queued write. All four arguments are
+## required: a null one is refused, so no caller can write a profile that
+## silently drops the list or the beaten stops.
+func save_profile(settings: Settings, records: Records, high_scores: HighScores, progress: ChallengeProgress) -> bool:
+	if _directory.is_empty() or _blocked.has(PROFILE_FILE) or settings == null or records == null or high_scores == null or progress == null:
 		return false
 	flush()
-	var bytes: PackedByteArray = _encode(SaveCodec.profile_to_data(settings, records))
+	var bytes: PackedByteArray = _encode(SaveCodec.profile_to_data(settings, records, high_scores, progress))
 	if bytes.is_empty():
 		return false
 	return _write_now(PROFILE_FILE, bytes)
 
 
 ## Encodes the profile now and queues the write, like queue_run.
-func queue_profile(settings: Settings, records: Records) -> bool:
-	if _directory.is_empty() or _blocked.has(PROFILE_FILE) or settings == null or records == null:
+func queue_profile(settings: Settings, records: Records, high_scores: HighScores, progress: ChallengeProgress) -> bool:
+	if _directory.is_empty() or _blocked.has(PROFILE_FILE) or settings == null or records == null or high_scores == null or progress == null:
 		return false
-	var bytes: PackedByteArray = _encode(SaveCodec.profile_to_data(settings, records))
+	var bytes: PackedByteArray = _encode(SaveCodec.profile_to_data(settings, records, high_scores, progress))
 	if bytes.is_empty():
 		return false
 	_queue(PROFILE_FILE, bytes)
 	return true
 
 
-## Applies the saved profile to settings and records. A temp file that is a
+## Applies the saved profile to settings, records, the high score list and the
+## beaten challenges (each its own part, D-57: a list that fails its check is
+## seeded again from Best Score, a beaten list that fails is emptied, and
+## neither costs the other parts). A temp file that is a
 ## fully valid profile is the newest save and wins: it is renamed into place
 ## and used. Otherwise a temp file that parsed or is broken is deleted. Then
 ## a fully valid real file is used, else a fully valid .bak (SEC-02), else
@@ -347,7 +360,7 @@ func queue_profile(settings: Settings, records: Records) -> bool:
 ## temp or real file that exists but cannot be opened leaves settings and
 ## records as they are, and no profile file is written while this service
 ## lives (SEC-04), so its records can never be replaced by older ones.
-func load_profile(settings: Settings, records: Records) -> void:
+func load_profile(settings: Settings, records: Records, high_scores: HighScores, progress: ChallengeProgress) -> void:
 	if _directory.is_empty():
 		return
 	flush()
@@ -360,7 +373,7 @@ func load_profile(settings: Settings, records: Records) -> void:
 		return
 	if _is_valid_profile(temp):
 		_promote(PROFILE_FILE, temp.bytes)
-		SaveCodec.data_to_profile(temp.data, settings, records)
+		SaveCodec.data_to_profile(temp.data, settings, records, high_scores, progress, _stop_count)
 		return
 	if temp.status == _Status.PARSED or temp.status == _Status.BROKEN:
 		_remove(temp_path)
@@ -370,22 +383,22 @@ func load_profile(settings: Settings, records: Records) -> void:
 		return
 	if _is_valid_profile(main):
 		_set_good(PROFILE_FILE, main.bytes)
-		SaveCodec.data_to_profile(main.data, settings, records)
+		SaveCodec.data_to_profile(main.data, settings, records, high_scores, progress, _stop_count)
 		return
 	var backup_path: String = main_path + BACKUP_SUFFIX
 	var backup: FileRead = _read_json(backup_path)
 	if _is_valid_profile(backup):
 		push_warning("SaveService: %s was damaged or missing; using the last good copy" % PROFILE_FILE)
-		SaveCodec.data_to_profile(backup.data, settings, records)
+		SaveCodec.data_to_profile(backup.data, settings, records, high_scores, progress, _stop_count)
 		return
 	if backup.status == _Status.PARSED or backup.status == _Status.BROKEN:
 		_remove(backup_path)
-	SaveCodec.data_to_profile(main.data if main.status == _Status.PARSED else null, settings, records)
+	SaveCodec.data_to_profile(main.data if main.status == _Status.PARSED else null, settings, records, high_scores, progress, _stop_count)
 
 
 ## True when read parsed and every part of it is a valid profile.
-static func _is_valid_profile(read: FileRead) -> bool:
-	return read.status == _Status.PARSED and SaveCodec.data_to_profile(read.data, Settings.new(), Records.new()).is_empty()
+func _is_valid_profile(read: FileRead) -> bool:
+	return read.status == _Status.PARSED and SaveCodec.data_to_profile(read.data, Settings.new(), Records.new(), HighScores.new(), ChallengeProgress.new(), _stop_count).is_empty()
 
 
 ## SEC-04: path, the temp or real file of file_name, exists but cannot be

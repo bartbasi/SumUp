@@ -230,7 +230,7 @@ func test_a_failed_rename_is_retried_on_the_next_write() -> void:
 	DirAccess.remove_absolute(_run_path())
 	# The next write is of the other file, on the writer thread, and nobody
 	# flushes: the writer retries the run's rename first.
-	assert_true(_service.queue_profile(Settings.new(), Records.new()), "the profile is queued")
+	assert_true(_service.queue_profile(Settings.new(), Records.new(), HighScores.new(), ChallengeProgress.new()), "the profile is queued")
 	assert_true(_wait_until_idle(_service), "written")
 	assert_eq(_score_in_run_file(), 222, "the run's rename was retried")
 	assert_false(FileAccess.file_exists(_run_temp()), "no temp file left")
@@ -278,7 +278,7 @@ func test_an_invalid_temp_is_deleted_and_the_real_file_used() -> void:
 		"cut off": _text_of(222).left(40),
 		"a negative score": _text_of(222).replace("\"222\"", "\"-1\""),
 		"a free booster never earned": _text_of(222).replace("\"free_used\": 0", "\"free_used\": 1"),
-		"an unknown key": _text_of(222).replace("\"format\": 2", "\"format\": 2, \"x\": 1"),
+		"an unknown key": _text_of(222).replace("\"format\": 3", "\"format\": 3, \"x\": 1"),
 		"empty": "",
 	}
 	for label: String in cases:
@@ -300,7 +300,7 @@ func test_delete_run_drops_a_failed_rename() -> void:
 	_service.delete_run()
 	assert_false(FileAccess.file_exists(_run_temp()), "the temp file is deleted with the run")
 	_service.flush()
-	_service.queue_profile(Settings.new(), Records.new())
+	_service.queue_profile(Settings.new(), Records.new(), HighScores.new(), ChallengeProgress.new())
 	_service.flush()
 	assert_false(FileAccess.file_exists(_run_path()), "no later flush or write brings it back")
 	assert_true(_service.load_run(_config) == null, "nothing to resume")
