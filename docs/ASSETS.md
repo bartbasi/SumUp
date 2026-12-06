@@ -80,6 +80,7 @@ There are no other sounds in v1.
 |---|---|---|
 | docs/design/*.png | Phase 1 captures of the three directions, and the Outfit comparison captures, rendered by tools/capture.gd | Documentation for Bart's decisions. docs/ has a .gdignore, so Godot never imports them, and they are not exported. |
 | docs/design/additions/*.png | Mockups of the 2026-10-13 additions, 30 PNGs, rendered by tools/additions/additions_capture.tscn from the real Theme, HUD, board and tile views | Documentation, like the Phase 1 captures: under docs/, never imported, never exported. |
+| docs/design/v2/*.png | Review captures of the version 2 components (2026-12-06, round 1): 18 PNGs rendered by tools/v2_review_capture.gd (named `review1_*`) and 18 copied from the builders' own scratch captures (named `builder_*`). The reward lane at five levels, the second beat, the new icons at three sizes, a long target, the map's first and last stops, and the reward before and after the lift | Documentation, like the Phase 1 captures: under docs/, never imported, never exported. |
 | docs/design/review/*.png | Review captures, including launcher-icon-check.png from the launcher icon tool | Ignored by git; working files only. |
 | docs/store/graphics/*.png | The Google Play store graphics (2026-10-17), nine PNGs, all made in code; the table below lists each | Uploaded to the Play listing by hand, never part of the game: under docs/, never imported, never exported. |
 | tools/ | Phase 1 prototypes, the token mirror (still used by tests/skins/), the contrast, ramp and label checks, the capture tool, the launcher icon tool and the store graphics tools (tools/store/) | Excluded from the export; nothing under tools/ ships. Only the launcher icon tool's output (launcher/, section 3) is used by the export. |
@@ -136,3 +137,5 @@ All new visuals are made in code. No image, audio or font file, and no third par
 | Version 2 token data and checks | tools/v2_spec.gd, tools/reward_check.gd, tools/contrast_check.gd, tools/label_check.gd | designer |
 
 Confirmation: no third party file added. Outfit[wght].ttf, OFL.txt and COPYING remain the only third party files.
+
+On 2026-12-06 (review round 1): tools/v2_review_capture.gd draws the captures above from the real components (a window is needed; it is not run headless). It adds no game file and no third party file.

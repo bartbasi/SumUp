@@ -1948,7 +1948,7 @@ Version 2 adds the chain reward, the 30 challenges with their map, and the high 
 
 ### 15.3 The chain before the lift: `set_chain_reward(level, mix)`
 
-`set_chain_reward(0, 0)` is today's look. Levels 1 to 5 grow from it, in the skin's own way. The level is set while dragging, and the board view keeps it until the next call. Mix (0 or 3 or more) adds a second mark and never changes the level look.
+`set_chain_reward(0, 0)` is today's look. Levels 1 to 5 grow from it, in the skin's own way. The level is set while dragging, and the board view keeps it until the next call. Mix (0 or 3 or more) is a lane mark only ("Mix of N", 15.4): the board shows the level and nothing else for it, so one fact is not shown twice (review round 1, ruling a).
 
 | Level | Gumdrop (candy rope) | Slate (technical line) | Nova (light beam) |
 |---|---|---|---|
@@ -1972,7 +1972,7 @@ The lane is one Control owned by the play screen, placed with `set_areas(board_r
 **Where it sits.**
 - Gumdrop: a pill in the HUD top row band, full content width, `reward_lane_top` 4 px under the safe area top, `reward_lane_height` 88 px, `reward_lane_pad` 28 px. The pill fill is `reward_N` of the level and its text is `ink_dark`. At level 5 the fill runs through the tile ramp colors (2, 4, 8 and so on, 0.5 s per color, no faster than L1 allows) and its rim is `reward_5`.
 - Slate: the middle of the context row (the row where the previews already show). `reward_lane_left` 224 and `reward_lane_right` 176 px leave the HUD's own text free. The word is on the first line, the marks line (Mix of N, star mark, Free mark) on the second. After the lift the lane widens to the whole row: a bar `lane_fill` 56, 72, 88, 112 px high (levels 2 to 5; level 1 has no bar) in `reward_N`, with `ink_dark` text; level 1 is plain paper text on the backdrop.
-- Nova: a pill in the status line band, `reward_lane_top` 108 px, `reward_lane_height` 64 px, text in `reward_N` on `surface`, with a soft glow behind of alpha `glow` 0.35, 0.45, 0.55, 0.70, 0.90.
+- Nova: a pill in the status line band, `reward_lane_top` 132 px (review round 1: it was 108, which touched the score and left the lower half of the status line showing; the pill's middle now sits on the status line's middle), `reward_lane_height` 64 px, text in `reward_N` on `surface`, with a soft glow behind of alpha `glow` 0.35, 0.45, 0.55, 0.70, 0.90.
 
 **Word size (px).** `reward_word_1` to `reward_word_5` rise by level: Gumdrop 48, 54, 60, 66, 72; Slate 30, 32, 34, 36, 38; Nova 36, 38, 40, 42, 44. At level 5 the word grows by `reward_word_step` per step above 5 (2, 1, 1 px) up to `reward_word_cap` (80, 44, 50 px). The font role is title for Gumdrop, label for Slate, body for Nova. Case follows the skin (15.11). The word is shrunk to fit its room, never below `reward_word_min` (40, 22, 30 px).
 
@@ -1981,6 +1981,8 @@ The lane is one Control owned by the play screen, placed with `set_areas(board_r
 **While the finger is down: `show_progress(reward)`.** The lane shows the word and bonus as the chain grows, the Mix mark, and the star and Free marks (the star icon at `reward_mark_icon` 40, 36, 32 px with "+1" or "Free") once their sizes are reached (8 and 16 tiles). Marks appear with `reward_pop`. The lane is above the board in all three skins, so neither the finger nor the merge preview can hide it, and it never covers a column's tiles. When the chain shrinks the lane steps down, never skipping a beat: a lost mark leaves with `reward_out`, a changed word with `reward_cut` (a 0.08 s cross cut).
 
 **After the lift: `play(reward) -> float`.** `delay` after the lift (Gumdrop 0.18, Slate 0.12, Nova 0.24 s), the lane pops (`reward_pop`), holds `lane_hold` (plus `hold_step` per step above 5), then, if there is a star or a free booster, a second beat (`reward_beat`, hold 0.34, 0.30, 0.40 s) replaces the word with "+1 star" and "Free booster", then leaves (`reward_out`). Returns the time until the lane is clear, at most 2.8 s (L6). The longest case, level 5, step 10 with both marks, runs 2.10, 1.35 and 2.68 s (reward_check).
+
+**Second beat and one line bars (review round 1).** The second beat pill keeps at least the width of the first beat's pill, in Gumdrop and Nova, so no part of the HUD pills or the status line shows beside it. In Slate a bar is as high as the lines it holds need (`lane_fill` is the least): a level 2 bar with only the word is `lane_fill` (56 px) high and the word is centered in it.
 
 **Overlap with the clear notice and the star moment.** Gumdrop and Nova have separate slots (the notice is a badge in the board's own top, the star counter in the HUD), so all three play at once. Slate has one context row: the reward goes first, the clear notice waits for a free row, and the star counter flash is never delayed. When the next move starts while a reward plays, the board part finishes untouched, the lane plays `reward_cut` to the new state and the old text is gone within 0.08 s. A new reward queues behind a lane still holding a star beat, never stacks.
 
@@ -2000,7 +2002,7 @@ A 2 or 3 tile chain (level 0) calls nothing and stays as today. Every row below 
 | 4 | 0.76 | 26 | 2.0 | 2 | 2.4 | 1.12 | 2 | 0.08 | 0 |
 | 5 | 0.90 | 36 (+2 per step) | 2.4 (+0.1) | 3 (+0.4 per step, floored) | 2.8 | 1.14 | 3 | 0.12 | 6 (+0.8 per step) |
 
-Easing is quad out throughout; the wave staggers 0.020, 0.020, 0.025, 0.025, 0.030 s per tile and takes `wave_time` 0.22 s. Rings are 8 px wide, 0.08 s apart. The tint (`tint_in` 0.10, `tint_out` 0.30 s) is `reward_4` at level 4 and a white hot wash at level 5. Shake lasts 0.28 s with four turns (0.07 s each, the L4 limit).
+Easing is quad out throughout. The wave is a ripple of soft pulses on the chain's cells (they are merging away at the lift, so there are no tiles to scale), staggered as below; the wave staggers 0.020, 0.020, 0.025, 0.025, 0.030 s per tile and takes `wave_time` 0.22 s. Rings are 8 px wide, 0.08 s apart. The tint (`tint_in` 0.10, `tint_out` 0.30 s) is `reward_4` at level 4 and a white hot wash at level 5. Shake lasts 0.28 s with four turns (0.07 s each, the L4 limit).
 
 **Slate (cut frames).** Hard, fast, geometric. Square frames grow from the result tile, rules cross the board, and at level 5 an edge frame lights the board.
 
@@ -2012,7 +2014,7 @@ Easing is quad out throughout; the wave staggers 0.020, 0.020, 0.025, 0.025, 0.0
 | 4 | 0.32 | 3 | 1.1 | row and column | no | 4 |
 | 5 | 0.40 | 3 (+0.4 per step) | 1.4 | row and column | yes | 6 (+0.8 per step) |
 
-Easing is quart out. Frames are `frame_gap` 0.05 s apart, `frame_time` 0.16 to 0.24 s. Rules are 0.18 to 0.26 s. The jolt is one drop of the board and one return over `jolt_time` 0.12 s, never a shake. Frame and rule colors are `reward_N`.
+Easing is quart out. Frames are `frame_gap` 0.05 s apart, `frame_time` 0.16 to 0.24 s. Rules are 0.18 to 0.26 s. Line widths (review round 1): frames `chain_ring` (6 px), rules half of it (3 px), the edge frame twice it (12 px), all times `unit`, so the board part of level 5 is as bold as the 18 px line before the lift. The jolt is one drop of the board and one return over `jolt_time` 0.12 s, never a shake. Frame and rule colors are `reward_N`.
 
 **Nova (bloom).** Slow, soft, light. Rings expand, sparks drift, the result orb blooms, a faint wash and a barely visible breath at the top.
 
@@ -2024,7 +2026,9 @@ Easing is quart out. Frames are `frame_gap` 0.05 s apart, `frame_time` 0.16 to 0
 | 4 | 1.20 | 4 | 3.8 | 32 | 2.6 | 0.10 | 1.008 |
 | 5 | 1.30 | 5 (+0.4 per step, at most 7) | 4.4 | 44 (+2 per step) | 3.0 | 0.14 | 1.014 |
 
-Easing is sine out. Rings are 3 px wide, `ring_gap` 0.10 s apart, `ring_time` 0.90 s. Sparks last `spark_time` 1.10 s (plus `time_step` 0.02 per step above 5) and stay at 5 to 7 px. The wash rises in 0.30 s and falls in 0.50 s (L2). The breath returns over 0.50 s.
+Easing is sine out. Rings are 3 px wide, `ring_gap` 0.10 s apart, `ring_time` 0.90 s. Sparks last `spark_time` 1.10 s (plus `time_step` 0.02 per step above 5) and stay at 5 to 7 px. At levels 1 and 2 the sparks outlast the row's length (1.10 against 0.90 and 1.00 s): the layer lives until its last part ends (at most delay plus 1.34 s, inside L6) while `play_reward` still returns delay plus the length, and the next move cuts the sparks like any other part (review round 1, ruling b). The wash rises in 0.30 s and falls in 0.50 s (L2). The breath returns over 0.50 s.
+
+**Shape constants (review round 1, ruling c).** The shapes of the effects are named constants in the skin's reward layer, not tokens: Gumdrop's shake path (one point per turn, 0, 1, -0.8, 0.5, 0) and glint positions and arm, the wave's reach and gain; Slate's edge rise and rule fade; Nova's bloom reach, bloom alpha, bloom share and breath rise. Anything that decides a time, a count, an amplitude or an alpha stays a token, because `reward_check` holds the tokens to L2, L4 and L6. A shape constant may be tuned by the artist without asking when `reward_check` still passes, and never past the limits of 15.2.
 
 **Return value and the next move.** `play_reward` returns when the board is free to take input again, which is `delay` plus the length at that step, and at most 1.8 s (L6). The tiles themselves never wait for it: the board's own merge and drop run as today and the reward is a layer above them, so input resumes when the merge ends, not when the reward ends. The next move cuts the layer: remaining particles fade over 0.12 s and are freed. Particle and ring layers are one node each (CPUParticles2D for dots, sparks; `_draw` for rings, frames, rules), so no node is created per tile.
 
@@ -2059,7 +2063,7 @@ For the smallest phone (1080 by 1920) 6 rows at the run's tile size fit when `ch
 
 Buttons are `touch_min` high. Titles use the title role, panels follow the shared arrangement (7.6). `label_check` proves the titles fit at the smallest width (Gumdrop 632, Slate 571, Nova 529 px at most, in 936, 912 and 904 px).
 
-**Win moment.** A stamp (`win_stamp` 200, 168, 200 px) with a tick drawn in code pops in with `win_pop` while a burst plays: Gumdrop 24 dots and 2 rings (elastic out, 0.50 s), Slate 3 frames and 2 rules (0.20 s, expo out), Nova 4 rings and 32 sparks (0.80 s, sine out). It plays once when the panel opens. It follows L1 to L6. Losing has no effect, only the panel's fade (`panel_in`).
+**Win moment.** A stamp (`win_stamp` 200, 168, 200 px) with a tick drawn in code pops in with `win_pop` while a burst plays: Gumdrop 24 dots and 2 rings (elastic out, 0.50 s), Slate 3 frames and 2 rules (0.20 s, expo out), Nova 4 rings and 32 sparks (0.80 s, sine out). It plays once when the panel opens. It follows L1 to L6. Only Gumdrop's stamp scales up (`win_pop` `from_scale`); Slate's cuts in and Nova's fades in with its burst, which is each skin's own way (review round 1, ruling f). Slate's tick is half the stamp's side wide, stroke 6 px. Losing has no effect, only the panel's fade (`panel_in`).
 
 ### 15.8 The challenge map: `SkinMapView`
 
@@ -2068,11 +2072,11 @@ A winding path of 30 stops, stop 1 at the bottom, scrolling vertically. Position
 | State | Look |
 |---|---|
 | Beaten | filled stop in `lit` with its number in `ink_dark` and a tick |
-| Next | scaled `stop_next_scale` (1.2, 1.0, 1.25), accent ring, a "Next" tag in `badge` and a gentle pulse (`map_light`) |
+| Next | scaled `stop_next_scale` (1.2, 1.0, 1.25), accent ring and a "Next" tag in `badge`. No looping pulse: a loop would redraw the whole map every frame. The screen scrolls to it on open (review round 1, ruling e) |
 | Open | `surface_raised` face with the number in `ink` |
 | Locked | `surface` face, `disabled_ink` number, a lock icon |
 
-`stop_size` 150, 136, 140 px (all above the 2.7 touch minimum with the surrounding padding of `map_pad`). Under each stop a label shows its move count ("10 moves", Slate "10 MOVES"); a beaten stop shows its move count like every other stop, plus the tick (the game keeps no score for a challenge, only beaten or not). `stop_pressed(index)` opens the stop card (a small sheet: "Challenge 7", "Reach 1,250", "5 moves", whether the stop is beaten, and Play); a locked stop shows "Locked. Beat the stops before it first." as a toast (`toast`: 2.0 s hold). `stop_center(index)` lets the screen scroll to the Next stop on open. The way back is a top left Home or Back button at `touch_min`. `map_light` plays when a stop turns from Next to beaten: Gumdrop back out with peak scale 1.2 over 0.40 s, Slate expo out 0.14 s, Nova sine out 0.60 s with a peak glow of 1.8. Nothing else on the map moves.
+`stop_size` 150, 136, 140 px (all above the 2.7 touch minimum with the surrounding padding of `map_pad`). Beside each stop (review round 1, ruling i: under and between stops it sat on the path and read as belonging to the stop above or below), vertically centered on the stop and `space_m` off its edge, on the side toward the middle of the map so it never leaves the content column, a label shows its move count ("10 moves", Slate "10 MOVES"); a beaten stop shows its move count like every other stop, plus the tick (the game keeps no score for a challenge, only beaten or not). `stop_pressed(index)` opens the stop card (a small sheet: "Challenge 7", "Reach 1,250", "5 moves", whether the stop is beaten, and Play); a locked stop shows "Locked. Beat the stops before it first." as a toast (`toast`: 2.0 s hold). `stop_center(index)` lets the screen scroll to the Next stop on open. The way back is a top left Home or Back button at `touch_min`. A tap is a press that moved at most 24 px (`TAP_SLOP` in the map view; Android's 8 dp touch slop is about 22 px on a 1080 px canvas, so 18 px turned light taps into drags). The lock icon is drawn at `stop_size` times 0.32 and, in Slate, as a solid body with a narrow shackle so it reads as a padlock and not as a bin. `map_light` plays when a stop turns from Next to beaten: Gumdrop back out with peak scale 1.2 over 0.40 s, Slate expo out 0.14 s, Nova sine out 0.60 s with a peak glow of 1.8. Nothing else on the map moves.
 
 ### 15.9 The high score list (a 7.11 reading screen)
 
@@ -2150,3 +2154,7 @@ godot --headless --path . --script res://tools/reward_check.gd     # 53 checks, 
 - ui-motion-artist: src/design/ (SkinReward, SkinChallengeHud, SkinNextTiles, SkinMapView, icons, Theme variations, copy). Brief: docs/design/briefs/ui-motion-artist-v2.md.
 - ui-systems-dev: arranges the screens in src/ui/ from 15.6 to 15.10.
 - No mockups were made this round. Bart reviews the build.
+
+### 15.16 Review round 1 (2026-12-06)
+
+The rulings on the components as built, each in the place above: a Mix (3.), b sparks (15.5 Nova), c shape constants (15.5), d wave (15.5 Gumdrop), e Next stop (15.8), f stamp (15.7), g lock icon and h tap slop (15.8), i labels (15.8), j level 5 near white (kept: it reads as the hot top of the scale, and the lane keeps its color). The full review with the captures is docs/design/briefs/v2-review-round-1.md. One token changes, Nova `reward_lane_top` 108 to 132 (15.4). `tools/v2_spec.gd` still holds 108 until the tile-board-artist's .tres holds 132, so `reward_check` keeps passing; the designer changes the one line in the same step.
