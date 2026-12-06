@@ -89,7 +89,7 @@ func test_the_control_loads_with_no_problems() -> void:
 
 func test_the_list_and_the_beaten_stops_round_trip() -> void:
 	_apply(_good())
-	var data: Dictionary = SaveCodec.profile_to_data(_settings, _records, _list, _progress)
+	var data: Dictionary = SaveCodec.profile_to_data(_settings, _records, _list, _progress, STOPS)
 	assert_eq(data["format"], 2, "format 2")
 	assert_eq(data.keys(), ["format", "settings", "records", "high_scores", "challenges"], "keys in order")
 	assert_eq((data["high_scores"] as Array)[0], _row("5000", 9, "2026-12-05"), "row 1 as written")
@@ -113,7 +113,7 @@ func test_null_list_and_progress_write_empty_ones() -> void:
 	assert_eq(data["challenges"], [], "nothing beaten")
 
 
-func test_a_live_row_is_not_written_and_an_unreal_date_is_written_empty() -> void:
+func test_a_live_row_and_a_row_without_a_real_date_are_not_written() -> void:
 	var list: HighScores = HighScores.new()
 	var live: HighScoreRow = HighScoreRow.new()
 	live.score = BigNum.from_int(10)
@@ -124,9 +124,11 @@ func test_a_live_row_is_not_written_and_an_unreal_date_is_written_empty() -> voi
 	odd.tile = 3
 	odd.date = String.chr(0x20AC) + "2026"
 	list.rows.append(odd)
-	var data: Dictionary = SaveCodec.profile_to_data(Settings.new(), Records.new(), list, ChallengeProgress.new())
-	assert_eq((data["high_scores"] as Array).size(), 1, "the live row is left out")
-	assert_eq((data["high_scores"] as Array)[0]["date"], "", "an unreal date is written empty")
+	var records: Records = Records.new()
+	records.best_score = BigNum.from_int(100)
+	records.best_tile = 5
+	var data: Dictionary = SaveCodec.profile_to_data(Settings.new(), records, list, ChallengeProgress.new())
+	assert_eq((data["high_scores"] as Array).size(), 0, "the live row and the row with no real date are left out (SEC-07)")
 	assert_true(F.to_text(data).to_utf8_buffer().size() == F.to_text(data).length(), "plain ASCII")
 
 

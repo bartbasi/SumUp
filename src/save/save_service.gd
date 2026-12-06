@@ -329,7 +329,7 @@ func save_profile(settings: Settings, records: Records, high_scores: HighScores,
 	if _directory.is_empty() or _blocked.has(PROFILE_FILE) or settings == null or records == null or high_scores == null or progress == null:
 		return false
 	flush()
-	var bytes: PackedByteArray = _encode(SaveCodec.profile_to_data(settings, records, high_scores, progress))
+	var bytes: PackedByteArray = _profile_bytes(settings, records, high_scores, progress)
 	if bytes.is_empty():
 		return false
 	return _write_now(PROFILE_FILE, bytes)
@@ -339,11 +339,33 @@ func save_profile(settings: Settings, records: Records, high_scores: HighScores,
 func queue_profile(settings: Settings, records: Records, high_scores: HighScores, progress: ChallengeProgress) -> bool:
 	if _directory.is_empty() or _blocked.has(PROFILE_FILE) or settings == null or records == null or high_scores == null or progress == null:
 		return false
-	var bytes: PackedByteArray = _encode(SaveCodec.profile_to_data(settings, records, high_scores, progress))
+	var bytes: PackedByteArray = _profile_bytes(settings, records, high_scores, progress)
 	if bytes.is_empty():
 		return false
 	_queue(PROFILE_FILE, bytes)
 	return true
+
+
+## The profile as file bytes, checked like a run (SEC-07): the bytes must load
+## back as a fully valid profile that equals what was asked for. The codec
+## already leaves out any list row or beaten list the loader would refuse, so
+## a list problem never costs the settings and records. Empty (nothing is
+## written, the file on disk stays) when the check still fails.
+func _profile_bytes(settings: Settings, records: Records, high_scores: HighScores, progress: ChallengeProgress) -> PackedByteArray:
+	var data: Dictionary = SaveCodec.profile_to_data(settings, records, high_scores, progress, _stop_count)
+	var bytes: PackedByteArray = _encode(data)
+	if bytes.is_empty():
+		return bytes
+	var parsed: Variant = JSON.parse_string(bytes.get_string_from_utf8())
+	var scratch_settings: Settings = Settings.new()
+	var scratch_records: Records = Records.new()
+	var scratch_list: HighScores = HighScores.new()
+	var scratch_progress: ChallengeProgress = ChallengeProgress.new()
+	var problems: PackedStringArray = SaveCodec.data_to_profile(parsed, scratch_settings, scratch_records, scratch_list, scratch_progress, _stop_count)
+	if not problems.is_empty() or SaveCodec.profile_to_data(scratch_settings, scratch_records, scratch_list, scratch_progress, _stop_count) != data:
+		push_warning("SaveService: the profile would not load back; not written")
+		return PackedByteArray()
+	return bytes
 
 
 ## Applies the saved profile to settings, records, the high score list and the

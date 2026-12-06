@@ -554,7 +554,20 @@ func _on_run_ended(summary: RunSummary) -> void:
 func _submit_to_list(peak: BigNum, tile: int) -> int:
 	if peak == null:
 		return 0
-	return high_scores.submit(peak, tile, str(today.call()), config)
+	return high_scores.submit(peak, tile, real_date(str(today.call())), config)
+
+
+## A date the list accepts (SEC-07): the text when HighScores.is_real_date
+## takes it, else the nearest real one. "2000-01-01" for a year before 2000 or
+## anything unreadable, "9999-12-31" for a year after 9999. Every row that
+## enters the list gets a real date, so the saved profile always loads back.
+static func real_date(text: String) -> String:
+	if HighScores.is_real_date(text):
+		return text
+	var head: String = text.get_slice("-", 0)
+	if not head.is_empty() and head.is_valid_int() and head.to_int() > HighScores.MAX_YEAR and head.length() <= 9:
+		return "9999-12-31"
+	return "2000-01-01"
 
 
 ## New game confirmed in Pause (D-34): the discarded run enters the list,

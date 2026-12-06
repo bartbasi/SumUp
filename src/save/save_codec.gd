@@ -210,23 +210,26 @@ static func data_to_run(data: Variant, config: GameConfig) -> RunState:
 ## tile yet, else an exponent. A null list or progress writes an empty one.
 ## A row date that is not a real date is written as "", so the file stays plain
 ## ASCII; such a row never loads back anyway (the list fails its check).
-static func profile_to_data(settings: Settings, records: Records, high_scores: HighScores, progress: ChallengeProgress) -> Dictionary:
+static func profile_to_data(settings: Settings, records: Records, high_scores: HighScores, progress: ChallengeProgress, stop_count: int = -1) -> Dictionary:
 	var source_settings: Settings = settings if settings != null else Settings.new()
 	var source_records: Records = records if records != null else Records.new()
+	var limits: GameConfig = GameConfig.new()
 	var rows: Array = []
 	if high_scores != null:
-		for row: HighScoreRow in high_scores.rows:
-			if row == null or row.live:
-				continue
+		for row: HighScoreRow in _writable_rows(high_scores, source_records, limits):
 			rows.append({
 				"score": _text_of(row.score),
 				"tile": row.tile,
-				"date": row.date if HighScores.is_real_date(row.date) else "",
+				"date": row.date,
 			})
 	var beaten: Array = []
 	if progress != null:
-		for stop: int in progress.beaten():
-			beaten.append(stop)
+		var count: int = stop_count if stop_count >= 0 else ChallengeCatalog.count()
+		var stops: PackedInt32Array = progress.beaten()
+		# A beaten list the loader would refuse is never written (SEC-07).
+		if ChallengeProgress.is_reachable(stops, count, limits):
+			for stop: int in stops:
+				beaten.append(stop)
 	return {
 		"format": PROFILE_FORMAT,
 		"settings": {
@@ -240,6 +243,45 @@ static func profile_to_data(settings: Settings, records: Records, high_scores: H
 		"high_scores": rows,
 		"challenges": beaten,
 	}
+
+
+## The rows of the list that the loader would accept next to records (SEC-07,
+## HighScores.is_valid). A tile above Best Tile is clamped to it, which loses
+## nothing true because Best Tile is only ever raised from real boards. A row
+## that still fails (no real date beside a tile, a score of 0 or above Best
+## Score, a second seeded row) is left out. The result is sorted, highest
+## first, and cut to high_score_rows. Live rows are never written.
+static func _writable_rows(high_scores: HighScores, records: Records, limits: GameConfig) -> Array[HighScoreRow]:
+	var kept: Array[HighScoreRow] = []
+	var seeded: int = 0
+	for row: HighScoreRow in high_scores.rows:
+		if row == null or row.live or row.score == null:
+			continue
+		if row.score.is_zero() or row.score.compare(records.best_score) > 0 or row.score.bit_length() > limits.max_score_bits:
+			continue
+		var fixed: HighScoreRow = row.copy()
+		fixed.tile = clampi(fixed.tile, 0, mini(records.best_tile, limits.max_exponent))
+		if fixed.tile > 0:
+			if not HighScores.is_real_date(fixed.date):
+				continue
+		else:
+			if fixed.date != "":
+				continue
+			seeded += 1
+			if seeded > 1:
+				continue
+		kept.append(fixed)
+	# Stable insertion sort, highest score first.
+	for index: int in range(1, kept.size()):
+		var moving: HighScoreRow = kept[index]
+		var at: int = index
+		while at > 0 and kept[at - 1].score.compare(moving.score) < 0:
+			kept[at] = kept[at - 1]
+			at -= 1
+		kept[at] = moving
+	while kept.size() > limits.high_score_rows:
+		kept.pop_back()
+	return kept
 
 
 ## Applies every valid part of a profile and returns the problems found
