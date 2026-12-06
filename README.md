@@ -1,6 +1,6 @@
 # SumUp
 
-A number merge puzzle game for Android, built with Godot 4. Endless mode, boosters paid with score, built in skins, fully offline.
+A number merge puzzle game for Android, built with Godot 4. Endless mode, boosters paid with score, built in skins, fully offline. Version 2 adds a chain bonus with rewards, a high score list kept on the phone, 30 challenges and a map.
 
 The game itself sends and receives nothing. The one link out is the Buy me a coffee button, which opens a web page in the phone's browser.
 
@@ -107,7 +107,7 @@ If adb reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the copy on the phone was s
 
 ### What the export contains
 
-- The export preset is named `Android` in `export_presets.cfg`: package `io.github.bartbasi.sumup`, version code 1, version name 1.0.0 (the same as the project version that About shows), portrait, arm64-v8a and armeabi-v7a, Godot's prebuilt template (Gradle build off), launcher icons from `launcher/`.
+- The export preset is named `Android` in `export_presets.cfg`: package `io.github.bartbasi.sumup`, version code 2, version name 2.0.0 (the same as the project version that About shows), portrait, arm64-v8a and armeabi-v7a, Godot's prebuilt template (Gradle build off), launcher icons from `launcher/`.
 - A second preset, `Android AAB`, is the same with the Gradle build on. It makes the Android App Bundle for Google Play. See docs/release.md.
 - It requests no Android permissions, in debug and in release builds. The Buy me a coffee button hands its web address to the phone's browser, which needs no permission in the game, so the preset asks for none.
 - It leaves out `tools/`, `tests/`, `docs/` and every review and sandbox scene.

@@ -6,7 +6,7 @@ Everything needed to put SumUp on Google Play, or to share the APK directly.
 |---|---|
 | App name | SumUp (store title "SumUp: Number Merge Puzzle") |
 | Package (app ID) | `io.github.bartbasi.sumup`. It can never change once the app is on Play. |
-| Version | `version/code=1`, `version/name="1.0.0"` in **both** presets in `export_presets.cfg`, and `config/version="1.0.0"` in `project.godot` |
+| Version | `version/code=2`, `version/name="2.0.0"` in **both** presets in `export_presets.cfg`, and `config/version="2.0.0"` in `project.godot` |
 | Android | 7.0 and newer (min SDK 24, target SDK 36), arm64-v8a and armeabi-v7a |
 | Permissions | none |
 | Network, ads, analytics, accounts | none. The game never goes online. The Buy me a coffee button only hands a fixed address to the phone's browser. |
