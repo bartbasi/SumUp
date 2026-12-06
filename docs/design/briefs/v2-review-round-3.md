@@ -79,3 +79,13 @@ DESIGN_SYSTEM.md 15.18 records R3-S1 and R3-S2 as rules, and that nothing else i
 4. `docs/design/v2/review3_sheet_win30_tall.png` (won panel)
 5. `docs/design/v2/review3_sheet_map30_tall.png` (all 30 beaten)
 6. `docs/design/v2/review3_sheet_hs_ten_fold.png` (high scores on the unfolded Fold)
+
+## Confirm pass (2026-12-06, after commit b12023f)
+
+Captured with the real catalog on 1350, 1080 and 1999 wide shapes, three skins side by side: review3_sheet_ch1, ch30, winlast, winopen, loss30 and pause_challenge (docs/design/v2/). The audit printed only the known Slate score line box finding (false positive, round 2). Next tiles sit 0.0 px off their columns everywhere. Pitch (5 rows stop 1 / 6 rows stop 30): 1350 wide Gumdrop 249 / 215, Slate 254 / 224, Nova 252 / 239; 1080 wide 198 / 198, 200 / 200, 198 / 198 (width limited); 1999 wide 266 / 231, 277 / 239, 294 / 254.
+
+- **R3-S1 confirmed.** HUD, reward band, Next tiles and board do not overlap, the board ends on the safe bottom, nothing leaves the safe area, and the unfolded Fold shape is centered and not crowded. The HUD does not feel cramped by the larger tiles.
+- **R3-S2 confirmed.** Stop 30 won with every stop beaten reads "All 30 beaten" in `lit` in all three skins. With stop 29 still open it keeps "Challenge 30 of 30". The capture page had not marked the stop beaten as the real save request does; tools/v2_screens_capture.gd now does (page r3_winlast), and a new page r3_winopen covers the open case.
+- **Gap ruling.** `space_s` between the HUD and the reward band is accepted. 15.18 is corrected to say so, with the measured pitches.
+- **New items.** No Must, no Should. Suggestion only: on 1080 wide phones the width limit decides the pitch, so spare height (about 650 px with a 5 row board) sits above the Next tiles and the board rides low. That is good for the thumb and the reward band uses part of it; no change asked.
+- **Not captured.** A reward on the new layout: a long chain needs a board where the chain sums are legal, and the real stops give no cheap fixed chain. The reward band keeps its place in the metrics (HUD end to band start, band end to Next start) and the audit found no overlap.

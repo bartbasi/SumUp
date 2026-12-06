@@ -47,7 +47,7 @@ const PAGES: PackedStringArray = [
 	"win_mid", "win_rest", "win_last", "loss_moves", "loss_nomoves",
 	"info_a", "info_b", "info_c",
 	"r3_map0", "r3_map12", "r3_map30", "r3_card1", "r3_card21", "r3_card30", "r3_locked",
-	"r3_ch30", "r3_ch1", "r3_win30", "r3_loss30", "r3_winlast", "r3_hsten", "r3_splash",
+	"r3_ch30", "r3_ch1", "r3_win30", "r3_loss30", "r3_winlast", "r3_winopen", "r3_hsten", "r3_splash",
 ]
 ## The shapes that are about height rather than width run only the pages whose layout
 ## depends on it, unless --pages names others.
@@ -1049,14 +1049,30 @@ func _p_r3_loss30(skin_id: StringName) -> void:
 	await _shot("loss30")
 
 
+## Stop 30 won with every stop beaten: the line must read "All 30 beaten". The real
+## game marks the stop beaten on the win's save request, so the page does the same.
 func _p_r3_winlast(skin_id: StringName) -> void:
 	await _begin(skin_id, {"best": 96520, "tile": 13})
 	await _open_stop(30)
 	_app.challenge_session.state.score = BigNum.from_int(4838)
+	_app._on_challenge_save_requested()
 	_app._on_challenge_ended(ChallengeState.Status.WON)
 	await _wait(2.6)
 	_audit_win()
 	await _shot("winlast")
+
+
+## Stop 30 won while stop 29 is still open: the line must keep "Challenge 30 of 30".
+func _p_r3_winopen(skin_id: StringName) -> void:
+	await _begin(skin_id, {"best": 96520, "tile": 13})
+	await _open_stop(30)
+	_beat_list(_upto(28))
+	_app.challenge_session.state.score = BigNum.from_int(4838)
+	_app._on_challenge_save_requested()
+	_app._on_challenge_ended(ChallengeState.Status.WON)
+	await _wait(2.6)
+	_audit_win()
+	await _shot("winopen")
 
 
 func _p_r3_hsten(skin_id: StringName) -> void:
