@@ -30,6 +30,12 @@ Stuck? Spend some of your score on a booster:
 - Undo takes back your last move
 Earn stars as your tiles climb past new milestones. Every three stars give you a free booster.
 
+LONG CHAINS PAY OFF
+The longer the chain, the bigger the bonus. Extra points start at 4 tiles and step up at 8, 12, 16 and beyond. Mix three or more different numbers into one chain and it scores higher still. A chain of 8 tiles earns a star, and a chain of 16 earns a free booster on the spot. The better the chain, the bigger the celebration.
+
+30 CHALLENGES
+Beside the endless game there is a map of 30 short puzzles. Each one gives you 3, 5 or 10 moves to reach a set score. Nothing is left to luck: you can see the tiles that will drop in next, so every challenge can be solved by thinking it through. They are built to be hard. Beat one and its stop on the map lights up.
+
 THREE LOOKS
 Play in Gumdrop, soft and playful; Slate, clean and focused; or Nova, glowing and bright. Switch any time in Settings. Each one changes the whole game: the tiles, colors, buttons, effects and motion.
 
@@ -37,12 +43,23 @@ PLAY YOUR WAY
 - No timers and no lives. Play for a minute or an hour.
 - Your game saves after every move. Close the app and pick up right where you left off.
 - Your best score and highest tile are always on show, so there is always a record to beat.
-- A short guide inside the game explains scoring, stars and every booster.
+- A high score list keeps your ten best runs, right on your phone.
+- A short guide inside the game explains scoring, chain bonuses, stars, challenges and every booster.
 
 FREE, PRIVATE AND OFFLINE
 SumUp is free, and it always will be. No ads, no in-app purchases, no accounts and no tracking. It works fully offline, asks for no permissions and collects no data at all. Your game stays on your phone.
 
 SumUp is free software under the GNU GPL version 3. The source code is at github.com/bartbasi/sumup.
+
+## What's new in version 2.0.0 (500 characters at most)
+
+Version 2 is here.
+- Chain bonus: longer chains score extra points, and mixing three or more numbers scores more.
+- A chain of 8 earns a star. A chain of 16 earns a free booster.
+- 30 challenges on a map: reach the target in 3, 5 or 10 moves. No luck, you can see what drops next.
+- A high score list of your ten best runs.
+- Bigger rewards on screen when you play well.
+Your current game, records and settings carry over.
 
 ## Category and tags
 

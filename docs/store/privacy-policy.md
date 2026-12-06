@@ -1,12 +1,12 @@
 # SumUp Privacy Policy
 
-Effective date: October 21, 2026
+Effective date: December 6, 2026
 
 SumUp is a number puzzle game for Android made by Play, Inc. This policy explains what the game does with your information. The short version: nothing. SumUp collects no data at all.
 
 ## What SumUp collects
 
-Nothing. SumUp has no accounts, no ads, no analytics, no tracking and no leaderboards. It does not collect, store, share or sell any personal information, and it does not know who you are.
+Nothing. SumUp has no accounts, no ads, no analytics, no tracking and no online leaderboards. It does not collect, store, share or sell any personal information, and it does not know who you are.
 
 ## What stays on your phone
 
@@ -14,6 +14,8 @@ SumUp saves a few things so you can pick up where you left off:
 
 - your current game (the board, your score and the last move, so Undo works)
 - your best score and best tile
+- your high score list (the score, highest tile and date of your ten best games)
+- which challenges you have beaten
 - your settings (sound on or off, and which look you chose)
 
 These are kept only in the app's own private storage on your phone. They never leave your device and Play, Inc. cannot see them. Uninstalling SumUp deletes them. You can also clear them at any time in your phone's settings, under Apps, SumUp, Storage, Clear data.
