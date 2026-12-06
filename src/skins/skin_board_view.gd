@@ -131,6 +131,13 @@ func play_rearrange(_cells_after: PackedInt64Array) -> float:
 	return 0.0
 
 
+## Ends a chain reward that is still playing with the short 0.12 s fade
+## (DESIGN_SYSTEM.md 15.5). Does nothing when none plays. The board controller
+## calls it when a run starts, so a reward never plays over an unrelated board.
+func cut_reward() -> void:
+	_missing("cut_reward")
+
+
 func _missing(method_name: String) -> void:
 	var script_path: String = ""
 	var own_script: Script = get_script() as Script

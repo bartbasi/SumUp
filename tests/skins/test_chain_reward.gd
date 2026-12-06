@@ -203,6 +203,46 @@ func test_a_reward_never_changes_the_tiles_or_blocks_effects() -> void:
 		assert_eq(board.value_at(Vector2i(0, 0)), 2, "%s: the spawn landed" % skin_id)
 
 
+func test_cut_reward_fades_a_playing_reward_in_0_12_seconds() -> void:
+	for skin_id: StringName in SkinCatalog.IDS:
+		for rows: int in [5, 6, 8]:
+			var board: CommonBoardView = _board(skin_id, rows)
+			var base_children: int = board.get_child_count()
+			board.set_board(_filled(rows, 3))
+			var chain: Array[Vector2i] = _chain(20, rows)
+			board.play_reward(_reward(5, 7), chain, chain.back())
+			board.advance_effects(0.3)
+			board.cut_reward()
+			board.advance_effects(0.11)
+			assert_eq(board.get_child_count(), base_children + 1, "%s %d rows: fading" % [skin_id, rows])
+			board.advance_effects(0.02)
+			assert_eq(board.get_child_count(), base_children, "%s %d rows: no node left after the fade" % [skin_id, rows])
+			assert_eq(board._motion_scale, 1.0, "%s %d rows: board at rest" % [skin_id, rows])
+			assert_eq(board.value_at(Vector2i(0, 0)), 3, "%s %d rows: tiles untouched" % [skin_id, rows])
+
+
+func test_cut_reward_is_safe_with_none_twice_and_after_setup() -> void:
+	for skin_id: StringName in SkinCatalog.IDS:
+		var skin: SkinData = SkinCatalog.get_skin(skin_id)
+		var board: CommonBoardView = SkinCatalog.make_board_view(skin) as CommonBoardView
+		_nodes.append(board)
+		board.effects_paused = true
+		board.setup(skin, COLUMNS, 6)
+		var base_children: int = board.get_child_count()
+		board.cut_reward()
+		board.cut_reward()
+		assert_eq(board.get_child_count(), base_children, "%s: right after setup" % skin_id)
+		board.set_board(_filled(6, 3))
+		var chain: Array[Vector2i] = _chain(12, 6)
+		board.play_reward(_reward(3, 3), chain, chain.back())
+		board.cut_reward()
+		board.cut_reward()
+		board.advance_effects(0.2)
+		assert_eq(board.get_child_count(), base_children, "%s: twice in a row" % skin_id)
+		board.cut_reward()
+		assert_eq(board.get_child_count(), base_children, "%s: none playing" % skin_id)
+
+
 func _run(board: CommonBoardView, seconds: float) -> void:
 	var steps: int = ceili(seconds / FRAME)
 	var done: float = 0.0

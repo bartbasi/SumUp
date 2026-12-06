@@ -344,6 +344,13 @@ func play_reward(reward: ChainReward, chain: Array[Vector2i], result_cell: Vecto
 	return layer.life
 
 
+## SkinBoardView.cut_reward(): the same cut the next move makes.
+func cut_reward() -> void:
+	if not _check_setup("cut_reward"):
+		return
+	_cut_rewards()
+
+
 ## Cuts every reward that still plays: each fades over 0.12 s and is freed.
 func _cut_rewards() -> void:
 	for layer: RewardLayer in _rewards:
