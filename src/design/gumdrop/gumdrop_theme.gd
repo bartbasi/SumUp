@@ -80,6 +80,13 @@ static func build(skin: SkinData) -> Theme:
 	var row_pressed: StyleBoxFlat = ThemeKit.box(skin.color(&"surface_raised"), skin.num(&"radius_chip"))
 	var row_focus: StyleBoxFlat = ThemeKit.focus_ring(skin.color(&"accent"), skin.num(&"focus_width"), skin.num(&"radius_chip"), skin.num(&"focus_gap") + skin.num(&"space_s"))
 	ThemeKit.reading_types(theme, skin, section, row_pressed, row_focus, skin.num(&"scroll_bar") * 0.5)
+
+	# Version 2 panels (15.12): candy chrome like the cards and pills.
+	var stop_chip: StyleBoxFlat = ThemeKit.box(skin.color(&"surface_raised"), skin.num(&"radius_chip"))
+	ThemeKit.pad(stop_chip, pad, pad, pad, pad)
+	var row: StyleBoxFlat = ThemeKit.box(skin.color(&"surface"), skin.num(&"radius_chip"))
+	ThemeKit.pad(row, skin.num(&"space_s"), skin.num(&"space_xs"), skin.num(&"space_s"), skin.num(&"space_xs"))
+	ThemeKit.v2_types(theme, pill, pill, card, stop_chip, row, badge, badge)
 	return theme
 
 

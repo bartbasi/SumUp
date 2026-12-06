@@ -92,6 +92,17 @@ static func build(skin: SkinData) -> Theme:
 	var row_pressed: StyleBoxFlat = ThemeKit.box(skin.color(&"surface_raised"), skin.num(&"radius_chip"))
 	var row_focus: StyleBoxFlat = ThemeKit.focus_ring(skin.color(&"accent"), ring, skin.num(&"radius_chip"), skin.num(&"focus_gap") + skin.num(&"space_s"))
 	ThemeKit.reading_types(theme, skin, StyleBoxEmpty.new(), row_pressed, row_focus, skin.num(&"scroll_bar") * 0.5)
+
+	# Version 2 panels (15.12): no containers but the sheet and the pills.
+	var stop_chip: StyleBoxFlat = ThemeKit.box(skin.color(&"surface_raised"), skin.num(&"radius_chip"))
+	ThemeKit.pad(stop_chip, pad, pad, pad, pad)
+	var row: StyleBoxFlat = ThemeKit.box(Color(0.0, 0.0, 0.0, 0.0), 0.0)
+	row.border_color = skin.color(&"line")
+	row.border_width_bottom = roundi(skin.num(&"hairline"))
+	ThemeKit.pad(row, 0.0, skin.num(&"space_xs"), 0.0, skin.num(&"space_xs"))
+	var row_now: StyleBoxFlat = ThemeKit.box(skin.color(&"surface_raised"), skin.num(&"radius_chip"))
+	ThemeKit.pad(row_now, skin.num(&"space_s"), skin.num(&"space_xs"), skin.num(&"space_s"), skin.num(&"space_xs"))
+	ThemeKit.v2_types(theme, StyleBoxEmpty.new(), StyleBoxEmpty.new(), sheet, stop_chip, row, row_now, badge)
 	return theme
 
 

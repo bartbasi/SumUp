@@ -54,6 +54,26 @@ const _WORDMARKS: Dictionary[StringName, GDScript] = {
 	&"slate": preload("res://src/design/slate/slate_wordmark.gd"),
 	&"nova": preload("res://src/design/nova/nova_wordmark.gd"),
 }
+const _REWARDS: Dictionary[StringName, GDScript] = {
+	&"gumdrop": preload("res://src/design/gumdrop/gumdrop_reward.gd"),
+	&"slate": preload("res://src/design/slate/slate_reward.gd"),
+	&"nova": preload("res://src/design/nova/nova_reward.gd"),
+}
+const _CHALLENGE_HUDS: Dictionary[StringName, GDScript] = {
+	&"gumdrop": preload("res://src/design/gumdrop/gumdrop_challenge_hud.gd"),
+	&"slate": preload("res://src/design/slate/slate_challenge_hud.gd"),
+	&"nova": preload("res://src/design/nova/nova_challenge_hud.gd"),
+}
+const _MAPS: Dictionary[StringName, GDScript] = {
+	&"gumdrop": preload("res://src/design/gumdrop/gumdrop_map.gd"),
+	&"slate": preload("res://src/design/slate/slate_map.gd"),
+	&"nova": preload("res://src/design/nova/nova_map.gd"),
+}
+const _WIN_STAMPS: Dictionary[StringName, GDScript] = {
+	&"gumdrop": preload("res://src/design/gumdrop/gumdrop_win_stamp.gd"),
+	&"slate": preload("res://src/design/slate/slate_win_stamp.gd"),
+	&"nova": preload("res://src/design/nova/nova_win_stamp.gd"),
+}
 
 
 ## The skin's Theme: the body font as default and every type variation of
@@ -117,6 +137,48 @@ static func make_wordmark(skin: SkinData) -> SkinWordmark:
 	var mark: SkinWordmark = _pick(_WORDMARKS, skin).new() as SkinWordmark
 	mark.setup(skin)
 	return mark
+
+
+
+## Version 2 (DESIGN_SYSTEM.md 15, docs/ARCHITECTURE.md 18.4). Each comes back
+## already set up for the skin and works before it is in the scene tree.
+
+## The chain reward lane: one overlay over the play screen. Add it above the
+## board and the HUD, cover them with it, and call set_areas() on every layout.
+static func make_reward(skin: SkinData) -> SkinReward:
+	var lane: SkinReward = _pick(_REWARDS, skin).new() as SkinReward
+	lane.setup(skin)
+	return lane
+
+
+## The challenge play screen's top, full width of the content column.
+static func make_challenge_hud(skin: SkinData) -> SkinChallengeHud:
+	var hud: SkinChallengeHud = _pick(_CHALLENGE_HUDS, skin).new() as SkinChallengeHud
+	hud.setup(skin)
+	return hud
+
+
+## The next tiles above the board's columns. Call setup(skin, columns, shown)
+## again on it with the board's column count.
+static func make_next_tiles(skin: SkinData) -> SkinNextTiles:
+	var next: SkinNextTiles = SkinNextTiles.new()
+	next.setup(skin, 0, 1)
+	return next
+
+
+## The challenge map. Call setup(skin, moves) again on it with the stops' move
+## limits (this one is set up with none). Put it in a ScrollContainer.
+static func make_map_view(skin: SkinData) -> SkinMapView:
+	var map: SkinMapView = _pick(_MAPS, skin).new() as SkinMapView
+	map.setup(skin, PackedInt32Array())
+	return map
+
+
+## The stamp and burst of the challenge beaten panel.
+static func make_win_stamp(skin: SkinData) -> SkinWinStamp:
+	var stamp: SkinWinStamp = _pick(_WIN_STAMPS, skin).new() as SkinWinStamp
+	stamp.setup(skin)
+	return stamp
 
 
 static func _pick(table: Dictionary[StringName, GDScript], skin: SkinData) -> GDScript:

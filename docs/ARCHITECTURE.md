@@ -1170,7 +1170,7 @@ Notes on the challenge and list classes:
 - `HighScoreRow` has its own file (src/core/high_score_row.gd) and also offers `copy()`, `equals()` and `is_seeded()`.
 - `shown_rows` leaves the live row out while the run's peak score is 0, as a run with no points never enters the list.
 
-**The solver and the generator** live in `tools/challenges/` (core-logic-dev, granted in CLAUDE.md) and are never exported. They use preload, no class names. The generator writes the 30 definitions as code in src/core/ (read by ChallengeCatalog); the solver's measures for every shipped stop go in a report under `tools/challenges/`. tests/core/ replays every recorded line and runs the quick checks on every stop in the normal suite; the slow measures (exact OPT for 5 moves, the 10,000 playouts) run from a separate command in `tools/challenges/`, named in its README, so the suite stays fast.
+**The solver and the generator** live in `tools/challenges/` (core-logic-dev, granted in CLAUDE.md) and are never exported. They are plain Java (Bart, 2026-12-06: JDK 17, no libraries), compiled into `build/challenges/`, which git ignores. Any GDScript there uses preload, no class names. The Java simulation is proved equal to `ChallengeRules` by a fixture of random lines that tests/core/ replays. The generator writes the 30 definitions as code in src/core/ (read by ChallengeCatalog); the solver's measures for every shipped stop go in a report under `tools/challenges/`. tests/core/ replays every recorded line and runs the quick checks on every stop in the normal suite; the slow measures (exact OPT for 5 moves, the 10,000 playouts) run from a separate command in `tools/challenges/`, named in its README, so the suite stays fast.
 
 ### 18.2 Boosters and sessions (src/boosters/, boosters-dev)
 
@@ -1221,6 +1221,9 @@ func set_chain_reward(level: int, mix: int) -> void
 ## D-49 after the lift: the board's part of the reward for a chain of level 1 or more. Starts at once, over the
 ## merge. Returns its length in seconds, for tests. The controller never waits for it, so it never holds input.
 func play_reward(reward: ChainReward, chain: Array[Vector2i], result_cell: Vector2i) -> float
+## Ends a reward that is still playing, with the short fade of DESIGN_SYSTEM.md 15.5. Does nothing when none plays.
+## The controller calls it when a new board arrives that the reward does not belong to (run_started).
+func cut_reward() -> void
 ```
 
 New tokens (colors, numbers, motion names) are listed in DESIGN_SYSTEM.md's version 2 section and added to the schema in `src/skins/skin.gd`, so `validate()` covers them. Board views already take any row count; a challenge uses 5 or 6 rows (4 to 8 allowed).

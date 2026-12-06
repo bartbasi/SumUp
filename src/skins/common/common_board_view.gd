@@ -31,6 +31,7 @@ const BoardEffect: GDScript = preload("res://src/skins/common/board_effect.gd")
 const CellFade: GDScript = preload("res://src/skins/common/cell_fade.gd")
 const MotionMath: GDScript = preload("res://src/skins/common/motion_math.gd")
 const TilePainter: GDScript = preload("res://src/skins/common/tile_painter.gd")
+const RewardLayer: GDScript = preload("res://src/skins/common/reward_layer.gd")
 
 const LAYER_BACK: int = 0
 const LAYER_LINE: int = 1
@@ -53,8 +54,10 @@ const RANK_TOP: int = 6
 const RANK_SELECTED: int = 7
 const RANK_STEP: int = 4096
 ## An item's look key: label index, chained, joinable, press, selection,
-## flash, glow, moving, layout epoch.
-const KEY_SIZE: int = 9
+## flash, glow, moving, layout epoch, reward level (chained tiles only).
+const KEY_SIZE: int = 10
+## Highest chain reward level (GDD 11.6).
+const MAX_REWARD_LEVEL: int = 5
 
 ## Freezes the effect clock. Review scenes and tests set it and step the
 ## clock with advance_effects().
@@ -89,6 +92,24 @@ var _selected: Vector2i = NO_CELL
 var _selected_since: float = 0.0
 var _pulse_period: float = 0.0
 
+# The chain reward before the lift (set_chain_reward). The level shows on the
+# chained tiles and the line; the cue plays once when it rises.
+var _reward_level: int = 0
+var _reward_mix: int = 0
+## The level of the chain that was just committed, kept for a merge that
+## starts after set_chain() was emptied, and the level the merge in flight shows.
+var _level_hint: int = 0
+var _travel_level: int = 0
+var _cue_start: float = -1.0
+var _cue_from_level: int = 0
+## The rewards playing after the lift, newest last. Each is a layer node.
+var _rewards: Array[RewardLayer] = []
+## Parent of the tile stack, moved or scaled a little by a reward (shake, jolt,
+## breath). The back layer follows through _draw.
+var _stack: Control = null
+var _motion_shift: Vector2 = Vector2.ZERO
+var _motion_scale: float = 1.0
+
 # The chain line: its cells, their values, and each cell's distance along the
 # path from the first cell, in cell units. It is the live chain, or the chain
 # being merged while it travels.
@@ -100,6 +121,8 @@ var _line_distance: PackedFloat32Array = PackedFloat32Array()
 var _line_points: PackedVector2Array = PackedVector2Array()
 var _line_owner: PackedInt32Array = PackedInt32Array()
 var _line_count: int = 0
+## Scratch points for a part of the line (the cue, the motes).
+var _slice: PackedVector2Array = PackedVector2Array()
 ## While a merge travels, the line starts this far along the path.
 var _trail: float = 0.0
 var _travel_start: float = 0.0
@@ -176,6 +199,7 @@ func setup(p_skin: SkinData, p_columns: int, p_rows: int) -> void:
 	_empty_mask.fill(0)
 	_line_points.resize(cell_count + 2)
 	_line_owner.resize(cell_count + 2)
+	_slice.resize(cell_count + 3)
 	_line_cells.clear()
 	_line_values.clear()
 	_line_distance.clear()
@@ -189,6 +213,12 @@ func setup(p_skin: SkinData, p_columns: int, p_rows: int) -> void:
 	_painter = _make_painter()
 	_painter.setup(skin)
 	_make_layers()
+	_free_rewards()
+	_reward_level = 0
+	_reward_mix = 0
+	_level_hint = 0
+	_travel_level = 0
+	_cue_start = -1.0
 	_ensure_items(cell_count)
 	_epoch += 1.0
 	_setup_look()
@@ -205,6 +235,8 @@ func set_board(cells: PackedInt64Array) -> void:
 	_cells = cells.duplicate()
 	_relabel()
 	_end_effects()
+	_cue_start = -1.0
+	_level_hint = 0
 	_update_effects()
 	_wake()
 	_refresh_all()
@@ -218,6 +250,7 @@ func set_chain(chain: Array[Vector2i], drag_point: Vector2) -> void:
 		if _line_has_tail():
 			_line_layer.queue_redraw()
 		return
+	var was_empty: bool = _chain.is_empty()
 	_chain.clear()
 	_mark.fill(0)
 	for cell: Vector2i in chain:
@@ -225,6 +258,20 @@ func set_chain(chain: Array[Vector2i], drag_point: Vector2) -> void:
 		if index >= 0 and _mark[index] == 0:
 			_mark[index] = 1
 			_chain.append(cell)
+	if was_empty and not _chain.is_empty():
+		# A new move starts: the last reward is cut and the reward look starts at 0.
+		_cut_rewards()
+		_level_hint = 0
+		_reward_level = 0
+		_reward_mix = 0
+		_cue_start = -1.0
+	elif _chain.is_empty() and not was_empty:
+		# The chain ends, for a merge or a cancel: back to today's look. A merge
+		# that follows still shows the level it was committed at.
+		_level_hint = _reward_level
+		_reward_level = 0
+		_reward_mix = 0
+		_cue_start = -1.0
 	for index: int in cell_count:
 		var chained: bool = _mark[index] != 0
 		_chain_fade.set_on(index, chained)
@@ -235,6 +282,135 @@ func set_chain(chain: Array[Vector2i], drag_point: Vector2) -> void:
 		_set_line_from_chain()
 	_wake()
 	_refresh_all()
+
+
+## The chain's reward level while dragging (DESIGN_SYSTEM.md 15.3). Level 0
+## is today's look. Called after every change of the chain, mostly with the
+## same values: only a rise in level plays the cue. mix is 0, or 3 and up; the
+## board has no look of its own for it (the lane shows it).
+func set_chain_reward(level: int, mix: int) -> void:
+	if not _check_setup("set_chain_reward"):
+		return
+	var new_level: int = clampi(level, 0, MAX_REWARD_LEVEL)
+	_reward_mix = mix if mix >= 3 else 0
+	if new_level == _reward_level:
+		return
+	var old_level: int = _reward_level
+	_reward_level = new_level
+	_cue_start = -1.0
+	if new_level > old_level and _chain.size() >= 2:
+		_cue_start = _clock
+		_cue_from_level = old_level
+		_on_cue_started(_chain.back())
+	_wake()
+	_refresh_items()
+
+
+## After the lift (DESIGN_SYSTEM.md 15.5): the board's part of a chain's
+## reward, laid over the merge. Level 0 does nothing. Returns the effect's own
+## length in seconds (at most 1.8, L6) for tests. Nothing waits for it: the
+## effect is one layer node over the board, cut with a 0.12 s fade when the
+## next move starts, and it never changes a tile.
+func play_reward(reward: ChainReward, chain: Array[Vector2i], result_cell: Vector2i) -> float:
+	if not _check_setup("play_reward"):
+		return 0.0
+	if reward == null:
+		push_error("play_reward() needs a reward")
+		return 0.0
+	var level: int = clampi(reward.level, 0, MAX_REWARD_LEVEL)
+	var result_index: int = _index_of(result_cell)
+	if level < 1 or result_index < 0:
+		return 0.0
+	_ensure_layout()
+	# The merge in flight takes the level's final look.
+	if level != _travel_level:
+		_travel_level = level
+		for effect: BoardEffect in _effects:
+			if effect.kind == BoardEffect.TRAVEL or effect.kind == BoardEffect.HOLD:
+				effect.level = level
+		_refresh_items()
+	_cut_rewards()
+	var layer: RewardLayer = _make_reward_layer()
+	layer.chain_cells = []
+	for cell: Vector2i in chain:
+		if _index_of(cell) >= 0:
+			layer.chain_cells.append(cell)
+	layer.result_cell = result_cell
+	_update_reward_geometry(layer)
+	layer.start(skin, level, reward.step)
+	add_child(layer)
+	_rewards.append(layer)
+	_wake()
+	return layer.life
+
+
+## Cuts every reward that still plays: each fades over 0.12 s and is freed.
+func _cut_rewards() -> void:
+	for layer: RewardLayer in _rewards:
+		layer.cut()
+
+
+## Frees every reward layer at once.
+func _free_rewards() -> void:
+	for layer: RewardLayer in _rewards:
+		if is_instance_valid(layer):
+			remove_child(layer)
+			layer.free()
+	_rewards.clear()
+	_apply_board_motion(Vector2.ZERO, 1.0)
+
+
+## Steps the rewards, frees the finished ones and moves the tile stack by the
+## sum of their board motion. Returns whether any still plays.
+func _advance_rewards(delta: float) -> bool:
+	if _rewards.is_empty():
+		return false
+	var shift: Vector2 = Vector2.ZERO
+	var breath: float = 1.0
+	for i: int in range(_rewards.size() - 1, -1, -1):
+		var layer: RewardLayer = _rewards[i]
+		_update_reward_geometry(layer)
+		if layer.advance(delta):
+			shift += layer.board_shift
+			breath *= layer.board_scale
+		else:
+			_rewards.remove_at(i)
+			remove_child(layer)
+			layer.free()
+	_apply_board_motion(shift, breath)
+	return not _rewards.is_empty()
+
+
+func _update_reward_geometry(layer: RewardLayer) -> void:
+	var result_index: int = _index_of(layer.result_cell)
+	if result_index < 0 or not _has_layout:
+		return
+	layer.chain_centers.resize(layer.chain_cells.size())
+	for i: int in layer.chain_cells.size():
+		layer.chain_centers[i] = _centers[_index_of(layer.chain_cells[i])]
+	layer.set_geometry(_centers[result_index], _side, _unit, _board_rect)
+
+
+## Moves and scales the whole tile stack, and the back layer with it.
+func _apply_board_motion(shift: Vector2, breath: float) -> void:
+	if shift == _motion_shift and breath == _motion_scale:
+		return
+	_motion_shift = shift
+	_motion_scale = breath
+	_stack.position = shift
+	_stack.scale = Vector2(breath, breath)
+	queue_redraw()
+
+
+## Ends the cue when its time is up. Returns whether it still runs.
+func _step_cue() -> bool:
+	if _cue_start < 0.0:
+		return false
+	if _cue_progress() < 0.0:
+		_cue_start = -1.0
+		_line_layer.queue_redraw()
+		return false
+	return true
 
 
 func set_preview(value: int) -> void:
@@ -371,6 +547,14 @@ func play_merge(chain: Array[Vector2i], result_cell: Vector2i, result_value: int
 	var travel: float = skin.duration(&"merge_travel")
 	var pop: float = skin.duration(&"merge_pop")
 	var result_index: int = _index_of(result_cell)
+	# The next move cuts the last reward. The merge keeps the chain's level look
+	# until play_reward gives the final one.
+	_cut_rewards()
+	_travel_level = maxi(_reward_level, _level_hint)
+	_reward_level = 0
+	_reward_mix = 0
+	_level_hint = 0
+	_cue_start = -1.0
 	var merging: Array[Vector2i] = []
 	for cell: Vector2i in chain:
 		if _index_of(cell) >= 0:
@@ -397,6 +581,7 @@ func play_merge(chain: Array[Vector2i], result_cell: Vector2i, result_value: int
 		var ghost: BoardEffect = _add_ghost(BoardEffect.TRAVEL, merging[i], value, travel)
 		# A skin whose line cuts at the merge drops the chained marks with it.
 		ghost.chain = 0.0 if _line_cuts_on_merge() else 1.0
+		ghost.level = _travel_level
 		if index == result_index:
 			ghost.kind = BoardEffect.HOLD
 		else:
@@ -491,6 +676,7 @@ func play_value_change(cell: Vector2i, value: int) -> float:
 	if index < 0:
 		return 0.0
 	var pop: float = skin.duration(&"merge_pop")
+	_cut_rewards()
 	_put_cell(index, value)
 	_drop_cell_effects(index)
 	var pop_kind: int = BoardEffect.BLOOM if _pop_is_decor() else BoardEffect.POP
@@ -507,6 +693,7 @@ func play_swap(a: Vector2i, b: Vector2i) -> float:
 	if first < 0 or second < 0 or first == second:
 		return 0.0
 	var length: float = skin.duration(_slide_motion())
+	_cut_rewards()
 	var value: int = _cells[first]
 	_put_cell(first, _cells[second])
 	_put_cell(second, value)
@@ -529,6 +716,7 @@ func play_rearrange(cells_after: PackedInt64Array) -> float:
 		push_error("play_rearrange() got %d cells, the board has %d" % [cells_after.size(), cell_count])
 		return 0.0
 	var old: PackedInt64Array = _cells
+	_cut_rewards()
 	_cells = cells_after.duplicate()
 	_relabel()
 	var taken: PackedByteArray = PackedByteArray()
@@ -685,6 +873,23 @@ func _on_clear_ghost(_ghost: BoardEffect) -> void:
 	pass
 
 
+## A new reward layer, in the skin's own look.
+func _make_reward_layer() -> RewardLayer:
+	return RewardLayer.new()
+
+
+## Called when the chain reaches a higher reward level, with the chain's last
+## cell. A skin may add a short effect on the tile (Gumdrop's pop).
+func _on_cue_started(_last_cell: Vector2i) -> void:
+	pass
+
+
+## Whether the chain line animates on its own while a reward level shows (Nova's
+## motes along the beam).
+func _line_animates() -> bool:
+	return false
+
+
 # Frame functions. Each adds its part to fx at a linear progress from 0 to 1
 # through the effect.
 
@@ -713,6 +918,10 @@ func _clear_frame(fx: TileFx, progress: float) -> void:
 
 func _depart_frame(fx: TileFx, progress: float) -> void:
 	_clear_frame(fx, progress)
+
+
+func _cue_frame(_fx_value: TileFx, _progress: float) -> void:
+	pass
 
 
 # Helpers for drawing.
@@ -786,6 +995,58 @@ func _build_line_points() -> int:
 	return _line_count
 
 
+## The level the chain line shows: the chain's while dragging, the merge's
+## while it travels.
+func _line_level() -> int:
+	return _travel_level if _travel_length >= 0.0 else _reward_level
+
+
+## Progress 0 to 1 of the cue on the line, or -1 when none runs.
+func _cue_progress() -> float:
+	if _cue_start < 0.0:
+		return -1.0
+	var length: float = skin.duration(&"reward_cue")
+	if length <= 0.0:
+		return -1.0
+	var progress: float = (_clock - _cue_start) / length
+	return progress if progress < 1.0 else -1.0
+
+
+## Fills _slice with the part of the line between two shares of the length of
+## its path (the chain's cells only, no tail to the finger). Call after
+## _build_line_points(). Returns the point count.
+func _line_slice(from_share: float, to_share: float) -> int:
+	var cells: int = mini(_line_count, _line_cells.size())
+	if cells < 2:
+		return 0
+	var total: float = 0.0
+	for i: int in cells - 1:
+		total += _line_points[i].distance_to(_line_points[i + 1])
+	if total <= 0.0:
+		return 0
+	var from_at: float = clampf(from_share, 0.0, 1.0) * total
+	var to_at: float = clampf(to_share, 0.0, 1.0) * total
+	if to_at <= from_at:
+		return 0
+	var count: int = 0
+	var walked: float = 0.0
+	for i: int in cells - 1:
+		var length: float = _line_points[i].distance_to(_line_points[i + 1])
+		var start: float = walked
+		var end: float = walked + length
+		walked = end
+		if end <= from_at or start >= to_at or length <= 0.0:
+			continue
+		var a: Vector2 = _line_points[i].lerp(_line_points[i + 1], maxf(from_at - start, 0.0) / length)
+		var b: Vector2 = _line_points[i].lerp(_line_points[i + 1], minf(to_at - start, length) / length)
+		if count == 0:
+			_slice[0] = a
+			count = 1
+		_slice[count] = b
+		count += 1
+	return count
+
+
 ## Where the merge preview sits: the gap crossing at the top left corner of
 ## the last chain tile, or the top right corner when that tile is in column 0.
 func _preview_center() -> Vector2:
@@ -832,6 +1093,10 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if _ensure_layout():
+		if _motion_shift != Vector2.ZERO or _motion_scale != 1.0:
+			var pivot: Vector2 = _board_rect.get_center()
+			var scale_value: float = _motion_scale
+			draw_set_transform_matrix(Transform2D(Vector2(scale_value, 0.0), Vector2(0.0, scale_value), pivot * (1.0 - scale_value) + _motion_shift))
 		_draw_layer(LAYER_BACK, self)
 
 
@@ -843,18 +1108,19 @@ func _on_layer_draw(layer: int, item: CanvasItem) -> void:
 func _make_layers() -> void:
 	if _under_layer != null:
 		return
-	_under_layer = _make_layer()
-	_line_layer = _make_layer()
-	_tiles_layer = _make_layer()
-	_top_layer = _make_layer()
+	_stack = _make_layer(self)
+	_under_layer = _make_layer(_stack)
+	_line_layer = _make_layer(_stack)
+	_tiles_layer = _make_layer(_stack)
+	_top_layer = _make_layer(_stack)
 	_line_layer.draw.connect(_on_layer_draw.bind(LAYER_LINE, _line_layer))
 	_top_layer.draw.connect(_on_layer_draw.bind(LAYER_TOP, _top_layer))
 
 
-func _make_layer() -> Control:
+func _make_layer(parent: Control) -> Control:
 	var control: Control = Control.new()
 	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(control)
+	parent.add_child(control)
 	control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return control
 
@@ -921,6 +1187,8 @@ func _compute_layout() -> void:
 	for index: int in cell_count:
 		_centers[index] = _origin + (Vector2(_cell_of(index)) + HALF_CELL) * _pitch
 	_has_layout = true
+	if _stack != null:
+		_stack.pivot_offset = _board_rect.get_center()
 	_epoch += 1.0
 	_painter.set_side(_side, _unit)
 	_on_layout()
@@ -975,7 +1243,7 @@ func _sync_items() -> void:
 			rank = RANK_SPAWN
 		if index == selected:
 			rank = RANK_SELECTED
-		_sync_item(index, _cells[index], _centers[index], fx, chain, join, press, select, _item_turn(index), rank, fx.layer != TileFx.LAYER_REST)
+		_sync_item(index, _cells[index], _centers[index], fx, chain, join, press, select, _item_turn(index), rank, fx.layer != TileFx.LAYER_REST, _reward_level)
 		_item_rest[index] = 1 if plain else 0
 		var empty: int = 1 if _shows_empty(index) else 0
 		if empty != _empty_mask[index]:
@@ -991,7 +1259,7 @@ func _sync_items() -> void:
 			rank = RANK_TRAVEL
 		elif effect.kind == BoardEffect.HOLD:
 			rank = RANK_HOLD
-		_sync_item(item, effect.value, _ghost_center(effect), effect.fx, effect.chain, 0.0, 0.0, 0.0, 0.0, rank, true)
+		_sync_item(item, effect.value, _ghost_center(effect), effect.fx, effect.chain, 0.0, 0.0, 0.0, 0.0, rank, true, effect.level)
 		item += 1
 	for unused: int in range(item, _tile_items.size()):
 		_show_item(unused, false)
@@ -999,7 +1267,7 @@ func _sync_items() -> void:
 		queue_redraw()
 
 
-func _sync_item(item: int, value: int, center: Vector2, fx: TileFx, chain: float, join: float, press: float, select: float, turn: float, rank: int, moving: bool) -> void:
+func _sync_item(item: int, value: int, center: Vector2, fx: TileFx, chain: float, join: float, press: float, select: float, turn: float, rank: int, moving: bool, level: int) -> void:
 	var label: int = TilePainter.index_of(value)
 	var shown: bool = label >= 0 and not fx.hidden and not fx.is_collapsed()
 	_show_item(item, shown)
@@ -1011,9 +1279,11 @@ func _sync_item(item: int, value: int, center: Vector2, fx: TileFx, chain: float
 		return
 	var flash: float = 1.0 if fx.flash else 0.0
 	var moved: float = 1.0 if moving else 0.0
+	# Only a chained tile shows the reward level.
+	var shown_level: float = float(level) if chain > 0.0 else 0.0
 	if _item_keys[key] != float(label) or _item_keys[key + 1] != chain or _item_keys[key + 2] != join \
 			or _item_keys[key + 3] != press or _item_keys[key + 4] != select or _item_keys[key + 5] != flash \
-			or _item_keys[key + 6] != fx.glow or _item_keys[key + 7] != moved or _item_keys[key + 8] != _epoch:
+			or _item_keys[key + 6] != fx.glow or _item_keys[key + 7] != moved or _item_keys[key + 8] != _epoch or _item_keys[key + 9] != shown_level:
 		_item_keys[key] = float(label)
 		_item_keys[key + 1] = chain
 		_item_keys[key + 2] = join
@@ -1023,8 +1293,10 @@ func _sync_item(item: int, value: int, center: Vector2, fx: TileFx, chain: float
 		_item_keys[key + 6] = fx.glow
 		_item_keys[key + 7] = moved
 		_item_keys[key + 8] = _epoch
+		_item_keys[key + 9] = shown_level
 		RenderingServer.canvas_item_clear(_tile_items[item])
 		RenderingServer.canvas_item_clear(_under_items[item])
+		_painter.reward_level = int(shown_level)
 		_draw_item(_tile_items[item], _under_items[item], value, chain, join, press, select, fx.flash, fx.glow, moving)
 	var spin: float = fx.rotation + turn
 	var tile_scale: Vector2 = fx.scale * _item_scale(chain)
@@ -1200,6 +1472,7 @@ func _end_effects() -> void:
 
 func _end_travel() -> void:
 	_travel_length = -1.0
+	_travel_level = 0
 	_trail = 0.0
 	_set_line_from_chain()
 
@@ -1221,7 +1494,8 @@ func _is_busy() -> bool:
 	if _chain_fade == null:
 		return false
 	var fading: bool = _chain_fade.is_moving() or _join_fade.is_moving() or _press_fade.is_moving() or _select_fade.is_moving()
-	return fading or not _effects.is_empty() or _travel_length >= 0.0 or _pulse_running()
+	return fading or not _effects.is_empty() or _travel_length >= 0.0 or _pulse_running() \
+			or _cue_start >= 0.0 or not _rewards.is_empty() or _line_animates()
 
 
 func _pulse_running() -> bool:
@@ -1238,14 +1512,18 @@ func _tick(delta: float) -> bool:
 	var travelling: bool = _travel_length >= 0.0
 	var running: bool = _update_effects()
 	var pulse: bool = _pulse_running()
+	var cueing: bool = _step_cue()
+	var rewarding: bool = _advance_rewards(delta)
+	var animating_line: bool = _line_animates()
 	_sync_items()
-	if chain_moving or travelling:
+	if chain_moving or travelling or cueing or animating_line:
 		_line_layer.queue_redraw()
 	if press_moving or select_moving or _top_animates():
 		_top_layer.queue_redraw()
 	if _back_animates():
 		queue_redraw()
-	return chain_moving or join_moving or press_moving or select_moving or running or pulse
+	return chain_moving or join_moving or press_moving or select_moving or running or pulse \
+			or cueing or rewarding or animating_line
 
 
 ## Resets every TileFx and applies each running effect. Removes finished
@@ -1302,6 +1580,8 @@ func _apply(effect: BoardEffect, progress: float) -> void:
 			_clear_frame(effect.fx, progress)
 		BoardEffect.DEPART:
 			_depart_frame(effect.fx, progress)
+		BoardEffect.CUE:
+			_cue_frame(_fx[effect.index], progress)
 
 
 func _travel_frame(effect: BoardEffect, progress: float) -> void:

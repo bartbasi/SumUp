@@ -80,6 +80,17 @@ func drawn_parts() -> int:
 	return _pen.part_count()
 
 
+## Draws the recording with its top left corner at top_left in item's space,
+## in color, for a parent that paints several icons itself (the map's stops).
+## Builds the recording first if it is out of date. Allocates nothing once built.
+func draw_on(item: CanvasItem, top_left: Vector2, color: Color) -> void:
+	if size != _built_size or _icon != _built_icon:
+		_build()
+	item.draw_set_transform(top_left, 0.0, Vector2.ONE)
+	_pen.replay(item, color)
+	item.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
 ## Called by setup(), for a skin's icon to read its tokens.
 func _on_setup() -> void:
 	pass

@@ -26,6 +26,9 @@ const DEPART: int = 13
 # Decor tails.
 const BLOOM: int = 20
 const BURST: int = 21
+## The short cue when the chain reaches a new reward level, on its last tile
+## (reward_cue). A tail: it never blocks input.
+const CUE: int = 22
 
 var kind: int = SPAWN
 ## Clock time the effect starts, and its length in seconds.
@@ -47,6 +50,8 @@ var path_to: float = 0.0
 var chain: float = 0.0
 ## Ghosts: the animated look.
 var fx: TileFx = null
+## Ghosts: the chain reward level their chained look and line show (0 to 5).
+var level: int = 0
 
 
 func is_ghost() -> bool:
@@ -58,7 +63,7 @@ func is_decor() -> bool:
 
 
 func on_cell() -> bool:
-	return kind < TRAVEL or kind == BLOOM
+	return kind < TRAVEL or kind == BLOOM or kind == CUE
 
 
 ## Linear progress at a clock time: below 0 before the start, 1 at the end.

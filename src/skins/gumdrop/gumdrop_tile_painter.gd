@@ -311,11 +311,17 @@ func draw_tile(canvas: RID, base: Transform2D, exponent: int, chain: float, join
 	if is_special(exponent):
 		_draw_rim(canvas, base, face)
 		outside = _rim_width * unit
-	if _has_shine[index] != 0:
+	var level: int = reward_level if chain > 0.0 else 0
+	# From reward level 3 every chained tile shines (pre_shine).
+	if _has_shine[index] != 0 or (level > 0 and reward_extra(level, "pre_shine") > 0.0):
 		_draw_shine(canvas, base, face.position + Vector2(radius, radius), index)
 	if chain > 0.0:
 		var width: float = _chain_ring * unit
-		_ring(canvas, face, radius, outside + width, width, faded(_chain_color, chain))
+		var ring_color: Color = _chain_color
+		if level > 0:
+			width = reward_extra(level, "pre_ring") * unit
+			ring_color = reward_color(level)
+		_ring(canvas, face, radius, outside + width, width, faded(ring_color, chain))
 	if join > 0.0:
 		_double_ring(canvas, body, radius, outside, _joinable_ring * unit, _joinable_color, join)
 	var target: float = maxf(press, select)

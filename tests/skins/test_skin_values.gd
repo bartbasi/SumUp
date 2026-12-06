@@ -5,6 +5,8 @@ extends "res://tests/base_test.gd"
 
 const Directions: GDScript = preload("res://tools/directions/shared/directions.gd")
 const DirectionTokens: GDScript = preload("res://tools/directions/shared/direction_tokens.gd")
+## The version 2 names are held to tools/v2_spec.gd in test_v2_tokens.gd.
+const V2Spec: GDScript = preload("res://tools/v2_spec.gd")
 
 const OUTFIT_PATH: String = "res://src/design/fonts/Outfit[wght].ttf"
 
@@ -66,6 +68,8 @@ func test_palette_matches_tokens() -> void:
 				continue
 			_assert_color(skin.palette[StringName(key)], tokens.palette[key], "%s palette '%s'" % [skin_id, key])
 		for key: StringName in skin.palette.keys():
+			if V2Spec.PALETTE_NAMES.has(String(key)):
+				continue
 			assert_true(tokens.palette.has(String(key)), "%s palette has '%s', which tokens.gd does not" % [skin_id, key])
 
 
@@ -120,6 +124,8 @@ func test_numbers_match_tokens() -> void:
 				continue
 			assert_eq(skin.numbers[StringName(key)], tokens.shape[key], "%s number '%s'" % [skin_id, key])
 		for key: StringName in skin.numbers.keys():
+			if V2Spec.NUMBER_NAMES.has(String(key)):
+				continue
 			assert_true(tokens.shape.has(String(key)), "%s numbers has '%s', which tokens.gd does not" % [skin_id, key])
 
 
@@ -127,7 +133,7 @@ func test_motion_matches_tokens() -> void:
 	for skin_id: StringName in SkinCatalog.IDS:
 		var skin: SkinData = SkinCatalog.get_skin(skin_id)
 		var tokens: DirectionTokens = _tokens(skin_id)
-		assert_eq(skin.motion.size(), tokens.motion.size(), "%s motion count" % skin_id)
+		assert_eq(skin.motion.size(), tokens.motion.size() + V2Spec.MOTION_NAMES.size(), "%s motion count (the phase 1 rows and the version 2 rows)" % skin_id)
 		for motion_name: String in tokens.motion.keys():
 			if not skin.motion.has(StringName(motion_name)):
 				fail("%s is missing motion '%s'" % [skin_id, motion_name])

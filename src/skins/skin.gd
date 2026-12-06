@@ -38,6 +38,8 @@ const SHARED_PALETTE: Array[StringName] = [
 	&"bg", &"surface", &"surface_raised", &"line", &"ink", &"ink_muted", &"ink_dark",
 	&"accent", &"accent_pressed", &"disabled_ink", &"chain", &"target", &"joinable",
 	&"scrim", &"badge", &"badge_ink",
+	# Version 2 (DESIGN_SYSTEM.md 15.12): the chain reward levels and the lit stop.
+	&"reward_1", &"reward_2", &"reward_3", &"reward_4", &"reward_5", &"lit",
 ]
 const SHARED_NUMBERS: Array[StringName] = [
 	&"board_margin", &"board_gap", &"board_padding", &"tile_radius", &"label_fit",
@@ -49,6 +51,16 @@ const SHARED_NUMBERS: Array[StringName] = [
 	&"icon_stroke", &"toggle_w", &"toggle_h", &"toggle_knob", &"notice_height",
 	&"notice_tile_scale", &"notice_strike", &"star_icon", &"reading_line_spacing",
 	&"scroll_bar",
+	# Version 2 (DESIGN_SYSTEM.md 15.12): reward lane, challenge HUD, next tiles, map, list.
+	&"reward_lane_anchor", &"reward_lane_top", &"reward_lane_height", &"reward_lane_pad",
+	&"reward_lane_left", &"reward_lane_right", &"reward_mark_icon",
+	&"reward_word_1", &"reward_word_2", &"reward_word_3", &"reward_word_4", &"reward_word_5",
+	&"reward_word_step", &"reward_word_cap", &"reward_word_min",
+	&"challenge_hud_height", &"next_scale_1", &"next_scale_2", &"next_scale_3",
+	&"next_alpha_2", &"next_alpha_3", &"next_gap", &"next_pad",
+	&"stop_size", &"stop_next_scale", &"map_pitch", &"map_amplitude", &"map_phase",
+	&"map_pad", &"map_line", &"map_line_lit",
+	&"list_rank_w", &"list_date_w", &"win_stamp",
 ]
 const MOTION_NAMES: Array[StringName] = [
 	&"spawn", &"fall", &"chain_add", &"chain_remove", &"joinable_in",
@@ -56,6 +68,10 @@ const MOTION_NAMES: Array[StringName] = [
 	&"button_press", &"button_release", &"dialog_in", &"dialog_out",
 	&"screen_fade", &"target_pulse", &"score_count", &"skin_switch", &"star_earn",
 	&"star_convert",
+	# Version 2 (DESIGN_SYSTEM.md 15.12). reward_1 to reward_5 carry the board part's extras.
+	&"reward_1", &"reward_2", &"reward_3", &"reward_4", &"reward_5",
+	&"reward_cue", &"reward_pop", &"reward_out", &"reward_beat", &"reward_cut",
+	&"next_advance", &"map_light", &"toast", &"win_pop",
 ]
 
 ## Shown where a token is missing, so the bug is visible on screen.

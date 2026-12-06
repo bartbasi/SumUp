@@ -43,9 +43,7 @@ func _init(config: GameConfig = null, rng: RunRandom = null, records: Records = 
 	self.config = config if config != null else GameConfig.new()
 	self.rng = rng if rng != null else RunRandom.new()
 	self.records = records if records != null else Records.new()
-	state = RunState.new()
-	state.columns = self.config.columns
-	state.best_at_start = self.records.best_score
+	state = _empty_state()
 
 
 ## D-14 with a fresh random seed. Emits run_started (spawn_cells holds all 40
@@ -90,12 +88,52 @@ func resume(saved: RunState) -> void:
 	state = saved.copy()
 	if state.best_at_start == null:
 		state.best_at_start = records.best_score
+	# D-51: a run saved before version 2 has no peak score, so it takes its
+	# score. The peak is never below the score.
+	if state.peak_score == null or state.peak_score.compare(state.score) < 0:
+		state.peak_score = state.score
 	var result: MoveResult = MoveResult.new()
 	result.kind = MoveResult.Kind.NEW_RUN
 	result.cells_before = state.cells.duplicate()
 	result.cells_after = state.cells.duplicate()
 	RunRules.update_records(state, records, result, config)
 	_begin(result)
+
+
+## D-56 Home. Takes the run in progress out of the session: returns a copy of
+## it (null when there is no run in progress), then the session is in phase
+## NONE with an empty state. A drag, targeting and the offer are dropped (what
+## leaving the flow emits), nothing is charged, and status_changed follows.
+## Never save_requested: the App saves the run before it suspends. resume()
+## of the copy gives the same run back (NV1).
+func suspend() -> RunState:
+	if not is_run_in_progress():
+		return null
+	var held: RunState = state.copy()
+	_leave_flow(Phase.NONE)
+	state = _empty_state()
+	status_changed.emit()
+	return held
+
+
+## True for a ChallengeSession.
+func is_challenge() -> bool:
+	return false
+
+
+## D-49 before the lift. The reward of the chain as it is now, from the same
+## joining rule as the preview: null for fewer than 2 tiles or a list the
+## rule would not build. star and free_booster say what committing it would
+## earn; they are cleared at the chain star cap (D-50).
+func chain_reward(chain: Array[Vector2i]) -> ChainReward:
+	var values: PackedInt64Array = _built_values(chain)
+	if values.is_empty():
+		return null
+	var reward: ChainReward = ChainBonus.reward(values, config, true)
+	if state.chain_stars >= config.chain_stars_max:
+		reward.star = false
+		reward.free_booster = false
+	return reward
 
 
 func phase() -> Phase:
@@ -145,13 +183,9 @@ func is_dragging() -> bool:
 func preview_value(chain: Array[Vector2i]) -> int:
 	if chain.size() < 2:
 		return 0
-	var built: Array[Vector2i] = []
-	var values: PackedInt64Array = PackedInt64Array()
-	for cell: Vector2i in chain:
-		if not CoreRules.can_join(state.cells, state.score, built, cell, config):
-			return 0
-		built.append(cell)
-		values.append(state.value_at(cell))
+	var values: PackedInt64Array = _built_values(chain)
+	if values.is_empty():
+		return 0
 	return CoreRules.merge_result(values)
 
 
@@ -287,11 +321,11 @@ func move_shown() -> void:
 
 
 ## Every booster in bar order, fresh every call. The suggested rescue (D-42)
-## is marked only while the offer is open. While a free booster is held every
-## status is free, usable or not, and cost still holds the price (D-46).
+## is marked only while the offer is open. A status is free when using
+## that booster now would use a free booster, usable or not (D-46). Undo is free
+## only by the D-50 rule. cost still holds the price.
 func booster_statuses() -> Array[BoosterStatus]:
 	var suggested: StringName = BoosterRules.suggested_rescue(state, config) if _offer_open else &""
-	var free: bool = BoosterRules.is_free(state, config)
 	var statuses: Array[BoosterStatus] = []
 	for id: StringName in BoosterRules.ALL:
 		var status: BoosterStatus = BoosterStatus.new()
@@ -301,7 +335,7 @@ func booster_statuses() -> Array[BoosterStatus]:
 		status.usable = status.reason == BoosterStatus.Usability.USABLE
 		status.active = _phase == Phase.TARGETING and _targeting == id
 		status.suggested = suggested != &"" and id == suggested
-		status.free = free
+		status.free = BoosterRules.charge(id, state, config).is_zero()   # D-46, D-50: Undo has its own rule
 		statuses.append(status)
 	return statuses
 
@@ -316,16 +350,40 @@ func swap_first() -> Vector2i:
 	return _swap_first
 
 
-## D-45. This run's stars, from its run highest tile. 0 before any run, whose
-## state is an empty board. status_changed tells the HUD when to read it again.
+## D-50. This run's stars S: the D-45 stars of the run highest tile plus the
+## chain stars. 0 before any run, whose state is an empty board.
+## status_changed tells the HUD when to read it again.
 func stars() -> int:
-	return CoreRules.stars(state.run_highest, config)
+	return CoreRules.total_stars(state, config)
 
 
-## D-46. This run's free boosters held: earned minus used. 0 before any run.
+## D-46, D-50. This run's free boosters held: earned minus used. 0 before any run.
 ## Never below 0 for a run the save code accepts (GDD 15.1).
 func free_held() -> int:
 	return CoreRules.free_held(state, config)
+
+
+## The values of a chain the joining rule builds from the run's score (D-04),
+## or an empty list for fewer than 2 tiles or a chain it would not build.
+func _built_values(chain: Array[Vector2i]) -> PackedInt64Array:
+	var values: PackedInt64Array = PackedInt64Array()
+	if chain.size() < 2:
+		return values
+	var built: Array[Vector2i] = []
+	for cell: Vector2i in chain:
+		if not CoreRules.can_join(state.cells, state.score, built, cell, config):
+			return PackedInt64Array()
+		built.append(cell)
+		values.append(state.value_at(cell))
+	return values
+
+
+## An empty board with score 0, as _init makes it.
+func _empty_state() -> RunState:
+	var empty: RunState = RunState.new()
+	empty.columns = config.columns
+	empty.best_at_start = records.best_score
+	return empty
 
 
 ## Booster and tile taps count only in a run, with no drag open and no move
@@ -400,6 +458,7 @@ func _finish(no_moves_left: bool) -> void:
 	summary.best_tile = records.best_tile
 	summary.run_highest = state.run_highest
 	summary.stars = stars()
+	summary.peak_score = state.peak_score
 	summary.new_best_score = state.best_at_start != null and records.best_score.compare(state.best_at_start) > 0
 	summary.no_moves_left = no_moves_left
 	run_ended.emit(summary)

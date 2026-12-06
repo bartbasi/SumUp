@@ -95,6 +95,37 @@ func _record(icon_name: StringName) -> void:
 			_pen.polyline(PackedVector2Array([Vector2(15.0, 12.5), Vector2(20.0, 12.5), Vector2(20.0, 17.5), Vector2(15.0, 17.5)]), _stroke)
 			_pen.line(Vector2(7.5, 3.5), Vector2(7.5, 7.0), _stroke)
 			_pen.line(Vector2(11.5, 3.5), Vector2(11.5, 7.0), _stroke)
+		&"lock":
+			# A square body under a square shackle.
+			_pen.outline(_pen.rect_points(5.5, 10.5, 18.5, 20.5), _stroke)
+			_pen.polyline(PackedVector2Array([Vector2(8.5, 10.5), Vector2(8.5, 5.5), Vector2(15.5, 5.5), Vector2(15.5, 10.5)]), _stroke)
+		&"tick":
+			_pen.line(Vector2(4.5, 12.5), Vector2(9.5, 17.5), _stroke)
+			_pen.line(Vector2(9.5, 17.5), Vector2(19.5, 7.5), _stroke)
+		&"map":
+			# A stepped route with a square node at each of three stops.
+			_pen.polyline(PackedVector2Array([Vector2(5.0, 19.0), Vector2(5.0, 15.0), Vector2(12.0, 15.0), Vector2(12.0, 9.0), Vector2(19.0, 9.0), Vector2(19.0, 5.0)]), _stroke)
+			for node: Vector2 in [Vector2(5.0, 19.0), Vector2(12.0, 12.0), Vector2(19.0, 5.0)]:
+				_pen.outline(_pen.rect_points(node.x - 2.0, node.y - 2.0, node.x + 2.0, node.y + 2.0), _stroke)
+		&"trophy":
+			# A straight sided cup, square handles, a stem and a flat base.
+			_pen.cap = IconPen.CAP_BUTT
+			_pen.outline(PackedVector2Array([Vector2(6.0, 4.0), Vector2(18.0, 4.0), Vector2(17.0, 10.0), Vector2(13.5, 14.0), Vector2(10.5, 14.0), Vector2(7.0, 10.0)]), _stroke)
+			_pen.cap = IconPen.CAP_SQUARE
+			_pen.polyline(PackedVector2Array([Vector2(6.0, 6.0), Vector2(3.0, 6.0), Vector2(3.0, 9.0), Vector2(7.0, 9.5)]), _stroke)
+			_pen.polyline(PackedVector2Array([Vector2(18.0, 6.0), Vector2(21.0, 6.0), Vector2(21.0, 9.0), Vector2(17.0, 9.5)]), _stroke)
+			_pen.line(Vector2(12.0, 14.0), Vector2(12.0, 18.5), _stroke)
+			_pen.line(Vector2(7.5, 19.5), Vector2(16.5, 19.5), _stroke)
+		&"retry":
+			# A true circle arc, three quarters, with a square chevron at its end.
+			_pen.polyline(_pen.arc_points(Vector2(12.0, 12.5), 7.0, -35.0, 225.0), _stroke)
+			_pen.chevron(Vector2(8.0, 8.5), 315.0, 4.0, 4.0, _stroke)
+		&"next":
+			_pen.polyline(PackedVector2Array([Vector2(9.0, 5.0), Vector2(16.0, 12.0), Vector2(9.0, 19.0)]), _stroke)
+		&"home":
+			_pen.polyline(PackedVector2Array([Vector2(3.0, 11.5), Vector2(12.0, 4.0), Vector2(21.0, 11.5)]), _stroke)
+			_pen.polyline(PackedVector2Array([Vector2(5.5, 9.5), Vector2(5.5, 20.5), Vector2(18.5, 20.5), Vector2(18.5, 9.5)]), _stroke)
+			_pen.polyline(PackedVector2Array([Vector2(10.0, 20.5), Vector2(10.0, 15.0), Vector2(14.0, 15.0), Vector2(14.0, 20.5)]), _stroke)
 
 
 ## One slider track at row y with a square knob centered at knob_x.

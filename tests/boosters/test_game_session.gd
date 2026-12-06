@@ -189,12 +189,12 @@ func test_at_96_new_game_during_a_run() -> void:
 	session.begin_drag()
 	session.commit_chain(P_CHAIN)
 	session.move_shown()
-	assert_eq(BF.n(session.records.best_score), 9016, "Best Score followed the run")
+	assert_eq(BF.n(session.records.best_score), 9018, "Best Score followed the run")
 	session.start_new_run()
 	session.move_shown()
 	assert_eq(BF.n(session.state.score), 0, "a new run starts with score 0")
 	assert_eq(BF.status_of(session, BoosterRules.UNDO).reason, BoosterStatus.Usability.NO_SNAPSHOT, "Undo disabled")
-	assert_eq(BF.n(session.records.best_score), 9016, "Best Score still holds the old run's highest score")
+	assert_eq(BF.n(session.records.best_score), 9018, "Best Score still holds the old run's highest score")
 	assert_false(session.is_dragging(), "no drag carried over")
 
 
@@ -225,7 +225,7 @@ func test_signal_order_for_a_chain() -> void:
 	assert_false(session.is_dragging(), "commit_chain ended the drag")
 	assert_true(session.is_waiting_for_view(), "waiting for the view")
 	assert_false(result.offer_opens or result.run_ends, "play goes on")
-	assert_eq(BF.n(session.state.score), 1016, "the model already resolved the move (AT-17)")
+	assert_eq(BF.n(session.state.score), 1018, "the model already resolved the move (AT-17)")
 	assert_true(BF.status_of(session, BoosterRules.UNDO).usable, "Undo usable at once")
 
 

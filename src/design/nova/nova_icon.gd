@@ -133,6 +133,43 @@ func _record(icon_name: StringName) -> void:
 			_pen.arc(Vector2(15.5, 13.5), 2.75, -90.0, 90.0, w)
 			_pen.line(Vector2(9.0, 7.5), Vector2(9.0, 4.5), w)
 			_pen.disc(Vector2(12.5, 5.0), _spark)
+		&"lock":
+			_pen.outline(_pen.round_rect_points(Rect2(6.0, 10.5, 12.0, 9.5), 2.0), w)
+			var shackle: PackedVector2Array = PackedVector2Array([Vector2(8.5, 10.5), Vector2(8.5, 8.0)])
+			shackle.append_array(_pen.arc_points(Vector2(12.0, 8.0), 3.5, 180.0, 360.0))
+			shackle.append(Vector2(15.5, 10.5))
+			_pen.polyline(shackle, w)
+			_pen.disc(Vector2(12.0, 15.25), _spark)
+		&"tick":
+			_pen.line(Vector2(5.5, 12.5), Vector2(10.0, 17.0), w)
+			_pen.line(Vector2(10.0, 17.0), Vector2(18.5, 7.5), w)
+			_pen.disc(Vector2(20.0, 5.0), _spark)
+		&"map":
+			# A thin winding path with a small ring at each of three stops.
+			_pen.polyline(_pen.curve_points(Vector2(6.0, 18.5), Vector2(18.0, 17.0), Vector2(5.0, 9.0), Vector2(17.5, 5.5)), w)
+			_pen.ring(Vector2(6.0, 18.5), 1.9, w)
+			_pen.ring(Vector2(12.0, 12.0), 1.9, w)
+			_pen.ring(Vector2(17.5, 5.5), 1.9, w)
+		&"trophy":
+			var cup: PackedVector2Array = PackedVector2Array([Vector2(6.5, 4.0), Vector2(6.5, 9.0)])
+			cup.append_array(_pen.arc_points(Vector2(12.0, 9.0), 5.5, 180.0, 0.0))
+			cup.append(Vector2(17.5, 4.0))
+			_pen.outline(cup, w)
+			_pen.arc(Vector2(6.5, 8.0), 2.5, 90.0, 270.0, w)
+			_pen.arc(Vector2(17.5, 8.0), 2.5, -90.0, 90.0, w)
+			_pen.line(Vector2(12.0, 14.5), Vector2(12.0, 18.5), w)
+			_pen.line(Vector2(8.0, 19.5), Vector2(16.0, 19.5), w)
+			_pen.disc(Vector2(12.0, 7.5), _spark)
+		&"retry":
+			_pen.polyline(_pen.arc_points(Vector2(12.0, 12.5), 7.0, -35.0, 225.0), w)
+			_pen.chevron(Vector2(8.0, 8.5), 315.0, 2.5, 2.5, w)
+			_pen.disc(Vector2(17.5, 6.0), _spark)
+		&"next":
+			_pen.polyline(PackedVector2Array([Vector2(10.0, 6.5), Vector2(15.5, 12.0), Vector2(10.0, 17.5)]), w)
+		&"home":
+			_pen.polyline(PackedVector2Array([Vector2(4.0, 11.5), Vector2(12.0, 4.5), Vector2(20.0, 11.5)]), w)
+			_pen.polyline(PackedVector2Array([Vector2(6.0, 10.0), Vector2(6.0, 19.5), Vector2(18.0, 19.5), Vector2(18.0, 10.0)]), w)
+			_pen.disc(Vector2(12.0, 15.0), _spark)
 
 
 ## A point on the circle of radius round the grid center.

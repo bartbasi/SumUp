@@ -5,7 +5,7 @@ SumUp is a number merge puzzle game (same core mechanic as "2248") for Android, 
 ## Fixed decisions (ask Bart before revisiting any of these)
 
 - Engine: Godot 4.7.2 stable (`4.7.2.stable.official.ed1daf0bf`), Compatibility renderer.
-- Language: GDScript, statically typed everywhere (typed variables, parameters and return values). No C#, no GDExtension. project.godot treats untyped declarations as errors.
+- Language: GDScript, statically typed everywhere (typed variables, parameters and return values). No C#, no GDExtension. project.godot treats untyped declarations as errors. The one exception is the challenge solver and generator in tools/challenges/ (2026-12-06 below), which is Java and never ships.
 - Platform for v1: Android, portrait only. Develop and iterate in the Godot editor on Windows.
 - Repo: github.com/bartbasi/sumup, public (see 2026-10-23 below). Only the DM pushes.
 - Assets: nothing paid, nothing third party. Every visual and every sound is made in code (StyleBoxFlat, Theme resources, `_draw()`, shaders, Tweens, AudioStreamWAV filled by code). No image files, no audio files, no asset store downloads, no addons. The exceptions are the Outfit font and the GPL text in COPYING (see Bart's decisions below).
@@ -82,6 +82,7 @@ Autoload and input map entries in project.godot are added by the DM during integ
   - Challenges, beside the standard game. Short puzzles of 3, 5 or 10 moves in which the player must reach a set score. The tiles that drop in are fixed, never random, and a Next row shows them in order (Bart's choice), so a challenge can be solved by thinking it through. They are built to be hard. Version 2 ships 30: 10 of each length. A solver proves each one can be beaten.
   - Map. A winding path with one stop per challenge (Bart's choice). Beaten stops light up, the next one is marked, and tapping a stop plays that challenge. The standard game keeps its stars and records as they are.
   - Bart's standard run, records and settings must carry over unchanged. Version 2 is version name 2.0.0, version code 2.
+- 2026-12-06: The challenge solver and generator may be Java. In GDScript one candidate board took about 5 seconds to judge, too slow to find hard boards. Bart approved plain Java (JDK 17, already on this machine, no libraries) for that one offline tool in tools/challenges/. It never ships, the game stays GDScript only, and every generated board is still checked by the game's own rules in the test suite. Compiled classes go under build/ and are never committed.
 
 ## Rules for every session and agent
 

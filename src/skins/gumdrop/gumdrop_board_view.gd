@@ -9,6 +9,7 @@ extends "res://src/skins/common/common_board_view.gd"
 ## are its item's transform), top (the preview and the candy bursts).
 
 const GumdropTilePainter: GDScript = preload("res://src/skins/gumdrop/gumdrop_tile_painter.gd")
+const GumdropRewardLayer: GDScript = preload("res://src/skins/gumdrop/gumdrop_reward_layer.gd")
 
 var _tiles: GumdropTilePainter = null
 var _preview_painter: GumdropTilePainter = null
@@ -24,6 +25,9 @@ var _wobble: float = 0.0
 var _burst_size: float = 0.0
 var _burst_reach: float = 0.0
 var _burst_fade: float = 0.0
+var _bead_scale: float = 1.0
+var _last_pop: float = 1.0
+var _last_time: float = 0.0
 
 
 func _make_painter() -> TilePainter:
@@ -44,6 +48,9 @@ func _setup_look() -> void:
 	_burst_size = MotionMath.extra(skin, &"clear", "burst_dot_size")
 	_burst_reach = MotionMath.extra(skin, &"clear", "burst_reach")
 	_burst_fade = MotionMath.extra(skin, &"clear", "burst_fade")
+	_bead_scale = MotionMath.extra(skin, &"reward_cue", "bead_scale")
+	_last_pop = MotionMath.extra(skin, &"reward_cue", "last_pop")
+	_last_time = MotionMath.extra(skin, &"reward_cue", "last_time")
 	var dots: int = roundi(MotionMath.extra(skin, &"clear", "burst_dots"))
 	_burst_directions.clear()
 	for i: int in maxi(dots, 0):
@@ -94,6 +101,25 @@ func _clear_frame(fx: TileFx, progress: float) -> void:
 ## Each cleared tile bursts into candy dots when it has shrunk away.
 func _on_clear_ghost(ghost: BoardEffect) -> void:
 	_add_decor(BoardEffect.BURST, ghost.origin, ghost.value, ghost.start + ghost.length, _burst_fade)
+
+
+func _make_reward_layer() -> RewardLayer:
+	return GumdropRewardLayer.new() as RewardLayer
+
+
+## The cue (DESIGN_SYSTEM.md 15.3): the chain's last tile pops to last_pop and
+## back in last_time. The bead runs the rope in the line layer.
+func _on_cue_started(last_cell: Vector2i) -> void:
+	var index: int = _index_of(last_cell)
+	if index < 0:
+		return
+	var effect: BoardEffect = _add_decor(BoardEffect.CUE, Vector2(last_cell) + HALF_CELL, 0, _clock, _last_time)
+	effect.index = index
+
+
+func _cue_frame(fx: TileFx, progress: float) -> void:
+	fx.scale *= 1.0 + (_last_pop - 1.0) * sin(PI * progress)
+	fx.raise_layer(TileFx.LAYER_TOP)
 
 
 # Tiles.
@@ -154,10 +180,31 @@ func _draw_rope(item: CanvasItem) -> void:
 		return
 	var color: Color = skin.color(&"chain")
 	var width: float = skin.num(&"chain_width") * _unit
+	var level: int = _line_level()
+	if level > 0:
+		# The rope takes the reward level's color and width (15.3).
+		color = _tiles.reward_color(level)
+		width = _tiles.reward_extra(level, "pre_rope") * _unit
 	for i: int in count - 1:
 		item.draw_line(_line_points[i], _line_points[i + 1], color, width, true)
 	for i: int in count:
 		item.draw_circle(_line_points[i], width * 0.5, color, true, -1.0, true)
+	_draw_bead(item, width, color)
+
+
+## The cue's bead: a ball of the new color, bead_scale times the rope, running
+## the rope from the first tile to the last (quad out), with a white core.
+func _draw_bead(item: CanvasItem, width: float, color: Color) -> void:
+	var progress: float = _cue_progress()
+	if progress < 0.0 or _line_level() < 1:
+		return
+	var share: float = MotionMath.eased(skin, &"reward_cue", progress)
+	var points: int = _line_slice(0.0, share)
+	if points < 1:
+		return
+	var head: Vector2 = _slice[points - 1]
+	item.draw_circle(head, width * _bead_scale * 0.5, color, true, -1.0, true)
+	item.draw_circle(head, width * _bead_scale * 0.28, skin.color(&"shine"), true, -1.0, true)
 
 
 ## Candy dots in the cleared tile's fill, flying out burst_reach of the side

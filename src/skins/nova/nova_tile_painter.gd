@@ -147,7 +147,8 @@ func board_metrics(width: float, columns: int) -> Vector3:
 ## The glow multiplier of an orb's looks: chained, joinable and targeted
 ## orbs glow more (chain_glow, joinable_glow, target_glow).
 func glow_of(chain: float, join: float, target: float) -> float:
-	return 1.0 + (_chain_glow - 1.0) * chain + (_joinable_glow - 1.0) * join + (_target_glow - 1.0) * target
+	var chain_glow: float = _chain_glow if reward_level < 1 else reward_extra(reward_level, "pre_chain_glow")
+	return 1.0 + (chain_glow - 1.0) * chain + (_joinable_glow - 1.0) * join + (_target_glow - 1.0) * target
 
 
 ## The glow behind an orb in tile space. glow multiplies it: how bright it
@@ -184,7 +185,11 @@ func draw_orb(canvas: RID, base: Transform2D, exponent: int, chain: float, join:
 			RenderingServer.canvas_item_add_line(canvas, direction * inner, direction * outer, _ray_colors[index], _ray_width * unit, true)
 	# The rim is the fill circle in the rim color with the fill laid inside it.
 	var rim_width: float = lerpf(_rim_width, _chain_ring, chain) * unit
-	var rim: Color = _rim_colors[index].lerp(_chain_rims[index], chain)
+	var chain_rim: Color = _chain_rims[index]
+	# From reward level 4 the chained rim takes the level's color (pre_rim).
+	if reward_level > 0 and reward_extra(reward_level, "pre_rim") > 0.0:
+		chain_rim = reward_color(reward_level)
+	var rim: Color = _rim_colors[index].lerp(chain_rim, chain)
 	RenderingServer.canvas_item_add_circle(canvas, Vector2.ZERO, radius, rim, true)
 	RenderingServer.canvas_item_add_circle(canvas, Vector2.ZERO, maxf(0.0, radius - rim_width), fills[index], true)
 	if label_shown:

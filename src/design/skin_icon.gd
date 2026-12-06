@@ -19,6 +19,8 @@ const ICON_NAMES: Array[StringName] = [
 	&"hammer", &"swap", &"shuffle", &"double", &"undo", &"pause",
 	&"settings", &"sound_on", &"sound_off", &"close", &"check",
 	&"star", &"chevron", &"arrow", &"coffee",
+	# Version 2 (DESIGN_SYSTEM.md 15.12). Its text lists home as existing; it is new.
+	&"lock", &"tick", &"map", &"trophy", &"retry", &"next", &"home",
 ]
 
 

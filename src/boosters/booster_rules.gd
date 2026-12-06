@@ -42,15 +42,20 @@ static func cost(id: StringName, state: RunState, config: GameConfig) -> int:
 
 
 ## TH3, D-46. True while at least one free booster is held. A bad state can
-## hold a negative count, so the test is above 0, never "not 0".
+## hold a negative count, so the test is above 0, never "not 0". This is the
+## held test alone. Undo has its own rule (D-50): see charge().
 static func is_free(state: RunState, config: GameConfig) -> bool:
 	return CoreRules.free_held(state, config) > 0
 
 
-## D-46. What using the booster would take from the score now, exactly: 0
-## while a free booster is held, else 2^cost.
+## D-46, D-50. What using the booster would take from the score now, exactly:
+## 0 when it would use a free booster, else 2^cost. Undo uses a held free
+## booster only when at least one would still be held after the chain star
+## and chain free booster of the undone chain are taken back ("held minus r",
+## GDD 11.8). Every other booster uses one whenever one is held.
+## usability(), apply() and GameSession.booster_statuses() all follow this.
 static func charge(id: StringName, state: RunState, config: GameConfig) -> BigNum:
-	if is_free(state, config):
+	if _uses_free(id, state, config):
 		return BigNum.zero()
 	return BigNum.pow2(cost(id, state, config))
 
@@ -58,8 +63,9 @@ static func charge(id: StringName, state: RunState, config: GameConfig) -> BigNu
 ## TH3, D-28 for Undo, measured against charge(). Checked in this order:
 ## - Undo needs a snapshot (NO_SNAPSHOT).
 ## - The score covers the charge (CANNOT_AFFORD): 2^cost is at most the score,
-##   or a free booster is held. For Undo it is the score minus the snapshot's
-##   points, even while free (FB4).
+##   or the booster would use a free booster. For Undo it is the score minus
+##   the snapshot's points (bonus included), even while free (FB4, D-28), and
+##   Undo is free only by the "held minus r" rule of D-50 (see charge()).
 ## - The booster can act on this board (NO_TARGET, D-37): Swap and Shuffle
 ##   need two tiles of different value, Double a tile below max_exponent.
 ##   Hammer and Undo can always act.
@@ -149,7 +155,7 @@ static func apply(id: StringName, state: RunState, records: Records, targets: Ar
 		result.has_valid_move = CoreRules.has_valid_move(state.cells, state.score, config)
 		return result
 
-	var free: bool = is_free(state, config)
+	var free: bool = _uses_free(id, state, config)
 	var price: BigNum = charge(id, state, config)
 	match id:
 		HAMMER:
@@ -164,6 +170,10 @@ static func apply(id: StringName, state: RunState, records: Records, targets: Ar
 			_undo(state, price)
 	if free:
 		state.free_used += 1
+	if id == UNDO:
+		# D-50 step 5: used never passes earned. A free Undo always leaves held
+		# at 0 or more, so this only bites when the grants were taken back.
+		state.free_used = mini(state.free_used, CoreRules.free_earned_total(state, config))
 	RunRules.update_records(state, records, result, config)
 
 	result.accepted = true
@@ -260,14 +270,41 @@ static func _double(state: RunState, cell: Vector2i, price: BigNum, result: Move
 		RunRules.settle(state, result, rng, config)
 
 
-## D-27. The board becomes the snapshot board exactly, the score loses the
-## snapshot's points and the Undo charge, and the snapshot is cleared. Never
-## clears small tiles and never touches the random generator (D-29, D-39).
+## D-27, D-50. The board becomes the snapshot board exactly, the score loses
+## the snapshot's points (bonus included) and the Undo charge, the chain star
+## and chain free booster the undone chain earned are taken back, and the
+## snapshot is cleared. Never clears small tiles and never touches the random
+## generator (D-29, D-39). The D-45 stars do not change: the run highest tile
+## never goes down. The caller then caps free_used (D-50 step 5).
 static func _undo(state: RunState, price: BigNum) -> void:
 	state.score = state.score.sub(state.snapshot_points).sub(price)
 	state.cells = state.snapshot_cells.duplicate()
+	state.chain_stars = maxi(0, state.chain_stars - state.snapshot_star)
+	state.chain_free = maxi(0, state.chain_free - state.snapshot_free)
 	state.snapshot_cells = PackedInt64Array()
 	state.snapshot_points = BigNum.zero()
+	state.snapshot_star = 0
+	state.snapshot_free = 0
+
+
+## D-50. r: how far the free boosters earned fall when the snapshot chain's
+## chain star and chain free booster are taken back. 0 for every other
+## booster and for an Undo with no snapshot.
+static func _undo_loss(state: RunState, config: GameConfig) -> int:
+	if not state.has_snapshot():
+		return 0
+	var after: RunState = state.copy()
+	after.chain_stars = maxi(0, state.chain_stars - state.snapshot_star)
+	after.chain_free = maxi(0, state.chain_free - state.snapshot_free)
+	return CoreRules.free_earned_total(state, config) - CoreRules.free_earned_total(after, config)
+
+
+## D-46, D-50. True when applying this booster now would use a free booster.
+static func _uses_free(id: StringName, state: RunState, config: GameConfig) -> bool:
+	var held: int = CoreRules.free_held(state, config)
+	if id == UNDO:
+		return held - _undo_loss(state, config) > 0
+	return held > 0
 
 
 ## The refusal for this booster call, or &"" when it may run. NO_TARGET is

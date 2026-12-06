@@ -122,6 +122,44 @@ static func find(cells: PackedInt64Array, value: int) -> Vector2i:
 	return NO_CELL
 
 
+## A random chain of 2 to max_length tiles that follows the joining rule: a
+## random start, then random joinable cells (D-40). Empty when the board gave
+## no chain of 2 or more from that start.
+static func random_chain(cells: PackedInt64Array, score: BigNum, config: GameConfig, pick: RandomNumberGenerator, max_length: int) -> Array[Vector2i]:
+	var chain: Array[Vector2i] = []
+	var offset: int = pick.randi_range(0, cells.size() - 1)
+	# The first start with a joinable second tile, from a random cell on.
+	for step: int in cells.size():
+		var start: Vector2i = CoreRules.cell_of((offset + step) % cells.size(), config.columns)
+		var begun: Array[Vector2i] = [start]
+		if not CoreRules.joinable_cells(cells, score, begun, config).is_empty():
+			chain = begun
+			break
+	if chain.is_empty():
+		return chain
+	var length: int = pick.randi_range(2, max_length)
+	while chain.size() < length:
+		var options: Array[Vector2i] = CoreRules.joinable_cells(cells, score, chain, config)
+		if options.is_empty():
+			break
+		chain.append(options[pick.randi_range(0, options.size() - 1)])
+	if chain.size() < 2:
+		chain.clear()
+	return chain
+
+
+## Random booster targets: usually the right count, sometimes a wrong one, and
+## now and then a cell off the board.
+static func random_targets(id: StringName, config: GameConfig, pick: RandomNumberGenerator) -> Array[Vector2i]:
+	var count: int = BoosterRules.target_count(id)
+	if pick.randi_range(0, 9) == 0:
+		count = pick.randi_range(0, 2)
+	var list: Array[Vector2i] = []
+	for position: int in count:
+		list.append(Vector2i(pick.randi_range(0, config.columns - 1), pick.randi_range(0, config.rows - 1)))
+	return list
+
+
 ## A session over a copy of the state, resumed and shown, so the move check
 ## has run. The generator is seeded after the resume so spawns repeat.
 static func ready_session(state: RunState, records: Records = null, seed_value: int = 1, config: GameConfig = null) -> GameSession:
@@ -165,8 +203,11 @@ class Recorder extends RefCounted:
 	var targeting: Array[Array] = []        # [booster_id, swap_first]
 	var offers: Array[Array] = []           # [is_open, suggested]
 	var summaries: Array[RunSummary] = []
+	var ended: Array[int] = []              # challenge_ended statuses (ChallengeSession only)
 
 	func watch(session: GameSession) -> void:
+		if session is ChallengeSession:
+			(session as ChallengeSession).challenge_ended.connect(_on_challenge_ended)
 		session.run_started.connect(_on_run_started)
 		session.move_resolved.connect(_on_move_resolved)
 		session.status_changed.connect(_on_status_changed)
@@ -182,6 +223,7 @@ class Recorder extends RefCounted:
 		targeting.clear()
 		offers.clear()
 		summaries.clear()
+		ended.clear()
 
 	func count(signal_name: String) -> int:
 		var total: int = 0
@@ -212,6 +254,10 @@ class Recorder extends RefCounted:
 	func _on_run_ended(summary: RunSummary) -> void:
 		names.append("run_ended")
 		summaries.append(summary)
+
+	func _on_challenge_ended(status: ChallengeState.Status) -> void:
+		names.append("challenge_ended")
+		ended.append(status)
 
 	func _on_save_requested() -> void:
 		names.append("save_requested")

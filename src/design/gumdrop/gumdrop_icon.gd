@@ -104,7 +104,52 @@ func _record(icon_name: StringName) -> void:
 			_pen.arc(Vector2(16.0, 15.5), 3.25, -90.0, 90.0, _stroke)
 			_pen.line(Vector2(7.5, 4.0), Vector2(7.5, 6.5), _stroke)
 			_pen.line(Vector2(11.5, 4.0), Vector2(11.5, 6.5), _stroke)
+		&"lock":
+			# A plump filled body under a fat round shackle.
+			_pen.fill(_pen.round_rect_points(Rect2(5.0, 10.5, 14.0, 10.5), 3.0))
+			var shackle: PackedVector2Array = PackedVector2Array([Vector2(8.5, 10.5), Vector2(8.5, 8.0)])
+			shackle.append_array(_pen.arc_points(Vector2(12.0, 8.0), 3.5, 180.0, 360.0))
+			shackle.append(Vector2(15.5, 10.5))
+			_pen.polyline(shackle, _stroke)
+		&"tick":
+			# Two fat round capped strokes, the short one and the long one.
+			_pen.line(Vector2(5.0, 12.5), Vector2(10.0, 17.5), _stroke)
+			_pen.line(Vector2(10.0, 17.5), Vector2(19.0, 7.0), _stroke)
+		&"map":
+			# A soft winding rope with a candy dot at each of three stops.
+			_pen.polyline(_pen.curve_points(Vector2(6.0, 19.0), Vector2(18.0, 17.0), Vector2(5.0, 9.0), Vector2(17.0, 5.0)), _stroke * 0.6)
+			_pen.disc(Vector2(6.0, 19.0), 2.6)
+			_pen.disc(Vector2(12.0, 12.0), 2.6)
+			_pen.disc(Vector2(18.0, 5.5), 2.6)
+		&"trophy":
+			# A candy cup on a stem and a round base, with two handle loops.
+			_pen.fill(_cup_body())
+			_pen.arc(Vector2(5.0, 8.5), 2.75, 90.0, 270.0, _stroke * 0.7)
+			_pen.arc(Vector2(19.0, 8.5), 2.75, -90.0, 90.0, _stroke * 0.7)
+			_pen.line(Vector2(12.0, 14.0), Vector2(12.0, 18.0), _stroke)
+			_pen.fill(_pen.round_rect_points(Rect2(7.0, 18.0, 10.0, 3.5), 1.75))
+		&"retry":
+			# A three quarter ring with a fat arrowhead at its open end.
+			_pen.polyline(_pen.arc_points(Vector2(12.0, 12.5), 7.0, -35.0, 225.0), _stroke)
+			_pen.head(Vector2(16.0, 3.5), 20.0, 5.5, 4.2)
+		&"next":
+			_pen.polyline(PackedVector2Array([Vector2(8.5, 5.0), Vector2(15.5, 12.0), Vector2(8.5, 19.0)]), _stroke * 1.15)
+		&"home":
+			# A candy house: a filled body with a soft roof peak.
+			_pen.fill(StarShape.fillet(PackedVector2Array([
+				Vector2(12.0, 3.5), Vector2(21.0, 11.0), Vector2(18.5, 11.0),
+				Vector2(18.5, 20.5), Vector2(5.5, 20.5), Vector2(5.5, 11.0), Vector2(3.0, 11.0),
+			]), 1.5, 1.5))
 
+
+## The trophy cup: a flat top at y 3.5 and a round bowl under it.
+func _cup_body() -> PackedVector2Array:
+	var points: PackedVector2Array = PackedVector2Array()
+	points.append(Vector2(5.5, 3.5))
+	points.append(Vector2(18.5, 3.5))
+	points.append_array(_pen.arc_points(Vector2(12.0, 10.0), 6.5, 0.0, 90.0))
+	points.append_array(_pen.arc_points(Vector2(12.0, 10.0), 6.5, 90.0, 180.0))
+	return points
 
 ## The coffee mug's body: x 3 to 16, y 10 to 21.5, straight sides, top
 ## corners rounded by 1 unit and bottom corners by 4, clockwise from the top

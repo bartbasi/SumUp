@@ -93,6 +93,19 @@ static func build(skin: SkinData) -> Theme:
 	var row_pressed: StyleBoxFlat = ThemeKit.box(skin.color(&"surface"), 0.0)
 	var row_focus: StyleBoxFlat = ThemeKit.focus_ring(skin.color(&"accent"), skin.num(&"focus_width"), 0.0, skin.num(&"focus_gap") + skin.num(&"space_s"))
 	ThemeKit.reading_types(theme, skin, section, row_pressed, row_focus, 0.0)
+
+	# Version 2 panels (15.12): flat, with hairlines and no corners.
+	var stop_chip: StyleBoxFlat = ThemeKit.box(skin.color(&"surface_raised"), 0.0)
+	ThemeKit.pad(stop_chip, pad, pad, pad, pad)
+	var row: StyleBoxFlat = ThemeKit.box(Color(0.0, 0.0, 0.0, 0.0), 0.0)
+	row.border_color = skin.color(&"line")
+	row.border_width_bottom = roundi(hairline)
+	ThemeKit.pad(row, 0.0, skin.num(&"space_xs"), 0.0, skin.num(&"space_xs"))
+	var row_now: StyleBoxFlat = ThemeKit.box(skin.color(&"surface"), 0.0)
+	ThemeKit.pad(row_now, 0.0, skin.num(&"space_xs"), 0.0, skin.num(&"space_xs"))
+	var lane: StyleBoxFlat = ThemeKit.box(skin.color(&"surface"), 0.0)
+	ThemeKit.pad(lane, skin.num(&"space_s"), skin.num(&"space_xs"), skin.num(&"space_s"), skin.num(&"space_xs"))
+	ThemeKit.v2_types(theme, StyleBoxEmpty.new(), lane, sheet, stop_chip, row, row_now, badge)
 	return theme
 
 

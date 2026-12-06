@@ -32,6 +32,14 @@ const VARIATIONS: Dictionary[StringName, StringName] = {
 	&"SectionPanel": &"PanelContainer",
 	&"RowButton": &"Button",
 	&"RowDetailLabel": &"Label",
+	# Version 2 (DESIGN_SYSTEM.md 15.12).
+	&"ChallengeHud": &"PanelContainer",
+	&"RewardLane": &"PanelContainer",
+	&"StopCard": &"PanelContainer",
+	&"MapStop": &"PanelContainer",
+	&"HighScoreRow": &"PanelContainer",
+	&"HighScoreRowNow": &"PanelContainer",
+	&"PanelBadge": &"PanelContainer",
 }
 
 ## The scroll indicator's shortest length in px (DESIGN_SYSTEM.md 7.9).
@@ -198,3 +206,17 @@ static func reading_types(theme: Theme, skin: SkinData, section: StyleBox, row_p
 	# No arrows: empty textures made in code.
 	for icon: StringName in [&"increment", &"increment_highlight", &"increment_pressed", &"decrement", &"decrement_highlight", &"decrement_pressed"]:
 		theme.set_icon(icon, &"VScrollBar", ImageTexture.new())
+
+
+## The version 2 panel types (DESIGN_SYSTEM.md 15.12), each given the skin's
+## own box: the challenge HUD's chrome, the reward lane, the stop card, a map
+## stop's chip, a list row, the "now playing" row and the badge. Their text is
+## the existing label types, so every pair is one already listed.
+static func v2_types(theme: Theme, hud: StyleBox, lane: StyleBox, card: StyleBox, stop: StyleBox, row: StyleBox, row_now: StyleBox, badge: StyleBox) -> void:
+	theme.set_stylebox(&"panel", &"ChallengeHud", hud)
+	theme.set_stylebox(&"panel", &"RewardLane", lane)
+	theme.set_stylebox(&"panel", &"StopCard", card)
+	theme.set_stylebox(&"panel", &"MapStop", stop)
+	theme.set_stylebox(&"panel", &"HighScoreRow", row)
+	theme.set_stylebox(&"panel", &"HighScoreRowNow", row_now)
+	theme.set_stylebox(&"panel", &"PanelBadge", badge)

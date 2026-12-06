@@ -29,6 +29,13 @@ const ADDED_VARIATIONS: Dictionary[StringName, StringName] = {
 	&"BadgeLabel": &"Label",
 	&"SignalLabel": &"Label",
 	&"HintLabel": &"Label",
+	&"ChallengeHud": &"PanelContainer",
+	&"RewardLane": &"PanelContainer",
+	&"StopCard": &"PanelContainer",
+	&"MapStop": &"PanelContainer",
+	&"HighScoreRow": &"PanelContainer",
+	&"HighScoreRowNow": &"PanelContainer",
+	&"PanelBadge": &"PanelContainer",
 }
 const BUTTON_TYPES: Array[StringName] = [&"Button", &"PrimaryButton", &"SecondaryButton", &"ChipButton", &"IconButton", &"RowButton"]
 const BUTTON_STATES: Array[StringName] = [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]

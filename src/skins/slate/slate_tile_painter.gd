@@ -86,9 +86,11 @@ func _on_side() -> void:
 	_special_box.set_corner_radius_all(maxi(0, radius - roundi(_special_inset * side)))
 
 
-## Width of the chain line and of its dark edge each side, in px.
-func line_widths() -> Vector2:
-	return Vector2(skin.num(&"chain_width"), _line_edge) * unit
+## Width of the chain line and of its dark edge each side, in px. A chain at a
+## reward level draws the level's pre_line width.
+func line_widths(level: int = 0) -> Vector2:
+	var core: float = skin.num(&"chain_width") if level < 1 else reward_extra(level, "pre_line")
+	return Vector2(core, _line_edge) * unit
 
 
 ## An empty cell: a hairline frame in line.
@@ -115,7 +117,8 @@ func draw_body(canvas: RID, base: Transform2D, exponent: int, flash: bool, chain
 	var block: bool = positions[index] >= BLOCK_FROM_POSITION
 	var framed: Rect2 = rect.grow(-_frame_inset * side)
 	if chain > 0.0:
-		_frame(_inset_frame_box, canvas, framed, _chain_ring * unit, faded(_dark if block else _chain_color, chain))
+		var frame_color: Color = _chain_color if reward_level < 1 else reward_color(reward_level)
+		_frame(_inset_frame_box, canvas, framed, _chain_ring * unit, faded(_dark if block else frame_color, chain))
 	if join > 0.0:
 		_frame(_inset_frame_box, canvas, framed, _joinable_ring * unit, faded(_dark if block else _joinable_color, join))
 	end(canvas)
@@ -135,10 +138,15 @@ func draw_marks(canvas: RID, base: Transform2D, exponent: int, flash: bool, chai
 	begin(canvas, base)
 	var edge: float = _line_edge * unit
 	if chain > 0.0:
-		var node: float = _node_size * unit * clampf(chain, 0.0, 1.0)
+		var node_px: float = _node_size
+		var node_color: Color = _chain_color
+		if reward_level > 0:
+			node_px = reward_extra(reward_level, "pre_node")
+			node_color = reward_color(reward_level)
+		var node: float = node_px * unit * clampf(chain, 0.0, 1.0)
 		var outer: float = node + 2.0 * edge
 		RenderingServer.canvas_item_add_rect(canvas, Rect2(Vector2(outer, outer) * -0.5, Vector2(outer, outer)), _edge_color)
-		RenderingServer.canvas_item_add_rect(canvas, Rect2(Vector2(node, node) * -0.5, Vector2(node, node)), _chain_color)
+		RenderingServer.canvas_item_add_rect(canvas, Rect2(Vector2(node, node) * -0.5, Vector2(node, node)), node_color)
 	if join > 0.0:
 		var node: float = _node_size * unit
 		var stroke: float = _node_stroke * unit
@@ -169,10 +177,13 @@ func draw_single(canvas: RID, center: Vector2, exponent: int) -> void:
 
 ## Four corner brackets in target, target_ring thick, arms target_bracket of
 ## the side, hugging the outside of the tile edge with no offset.
-func draw_brackets(canvas: RID, rect: Rect2, alpha: float) -> void:
+func draw_brackets(canvas: RID, rect: Rect2, alpha: float, tint: Color = Color.TRANSPARENT, grow: float = 0.0) -> void:
 	var arm: float = _bracket * side
 	var width: float = _target_ring * unit
-	var color: Color = faded(_target_color, alpha)
+	# A reward level draws its own brackets in the level color (tint), and its
+	# second, outer bracket grown by grow px.
+	var color: Color = faded(_target_color if tint.a <= 0.0 else tint, alpha)
+	rect = rect.grow(grow)
 	var length: float = arm + width
 	var left: float = rect.position.x - width
 	var right: float = rect.end.x

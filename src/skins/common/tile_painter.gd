@@ -42,6 +42,9 @@ var special_exponent: int = 0
 ## false draws tiles with no label: shape, fill, lip, rim and glow only
 ## (SkinTileView.set_label_shown). The board keeps it true.
 var label_shown: bool = true
+## The chain reward level a chained tile shows (0 to 5; DESIGN_SYSTEM.md 15.3).
+## The board sets it before it draws a chained tile; 0 is the plain look.
+var reward_level: int = 0
 
 var _cycle_size: int = 1
 var _reference_side: float = 0.0
@@ -129,6 +132,19 @@ func style_of(exponent: int) -> int:
 ## True when the tile 2^exponent gets its skin's special look.
 func is_special(exponent: int) -> bool:
 	return exponent >= special_exponent
+
+
+## A number of the reward row of a level (1 to 5) for the chained look, for
+## example "pre_ring". 0 for level 0, so callers keep today's value.
+func reward_extra(level: int, key: String) -> float:
+	if level < 1:
+		return 0.0
+	return MotionMath.extra(skin, StringName("reward_%d" % level), key)
+
+
+## The color of a reward level (1 to 5).
+func reward_color(level: int) -> Color:
+	return skin.color(StringName("reward_%d" % clampi(level, 1, 5)))
 
 
 ## Places tile space in a canvas item with base.

@@ -10,6 +10,11 @@ extends "res://src/skins/common/common_board_view.gd"
 ## and the preview). So no glow, spark or beam ever crosses an orb's number.
 
 const NovaTilePainter: GDScript = preload("res://src/skins/nova/nova_tile_painter.gd")
+const NovaRewardLayer: GDScript = preload("res://src/skins/nova/nova_reward_layer.gd")
+## Seconds a mote takes to drift once along the beam, and a mote's radius as a
+## share of the beam core width.
+const MOTE_LOOP: float = 2.4
+const MOTE_SIZE: float = 0.3
 
 var _tiles: NovaTilePainter = null
 var _preview_painter: NovaTilePainter = null
@@ -40,6 +45,19 @@ func _setup_look() -> void:
 	_peak_glow = MotionMath.extra(skin, &"merge_pop", "peak_glow")
 	_to_scale = MotionMath.extra(skin, &"clear", "to_scale")
 	_orbit_turn = skin.num(&"orbit_turn")
+
+
+func _make_reward_layer() -> RewardLayer:
+	return NovaRewardLayer.new() as RewardLayer
+
+
+## The motes drift while a chain at level 2 or more is held.
+func _line_animates() -> bool:
+	return _travel_length < 0.0 and _chain.size() >= 2 and _motes_of(_reward_level) > 0
+
+
+func _motes_of(level: int) -> int:
+	return roundi(_tiles.reward_extra(level, "pre_motes"))
 
 
 func _on_layout() -> void:
@@ -128,13 +146,22 @@ func _draw_beam(item: CanvasItem) -> void:
 	var count: int = _build_line_points()
 	if count < 2:
 		return
-	var glow_width: float = skin.num(&"beam_glow_width") * _unit
-	var glow_alpha: float = skin.num(&"beam_glow_alpha")
+	var level: int = _line_level()
+	var glow_width: float = _glow_width_of(level) * _unit
+	var glow_alpha: float = skin.num(&"beam_glow_alpha") if level < 1 else _tiles.reward_extra(level, "pre_glow_a")
+	var progress: float = _cue_progress()
+	if progress >= 0.0 and level > _cue_from_level:
+		# The cue: the glow settles from the old level's width to the new one.
+		glow_width = lerpf(_glow_width_of(_cue_from_level), _glow_width_of(level), MotionMath.eased(skin, &"reward_cue", progress)) * _unit
 	for i: int in count - 1:
 		_segment[0] = _line_points[i]
 		_segment[1] = _line_points[i + 1]
 		var from_color: Color = skin.fill_for(_line_values[_line_owner[i]])
 		var to_color: Color = skin.fill_for(_line_values[_line_owner[i + 1]])
+		if level > 0:
+			# The beam takes the level's color (15.3).
+			from_color = _tiles.reward_color(level)
+			to_color = from_color
 		from_color.a = glow_alpha
 		to_color.a = glow_alpha
 		_segment_colors[0] = from_color
@@ -146,6 +173,56 @@ func _draw_beam(item: CanvasItem) -> void:
 		item.draw_line(_line_points[i], _line_points[i + 1], core, core_width, true)
 	for i: int in count:
 		item.draw_circle(_line_points[i], core_width * 0.5, core, true, -1.0, true)
+	_draw_pulse(item, glow_width, level, progress)
+	_draw_motes(item, core_width, level)
+
+
+## Glow width of a level in token px: the beam's own at level 0.
+func _glow_width_of(level: int) -> float:
+	return skin.num(&"beam_glow_width") if level < 1 else _tiles.reward_extra(level, "pre_glow_w")
+
+
+## The cue (15.3): a pulse of light, pulse_len of the beam, runs it from the
+## first orb to the last, sine out.
+func _draw_pulse(item: CanvasItem, glow_width: float, level: int, progress: float) -> void:
+	if progress < 0.0 or level < 1:
+		return
+	var length: float = MotionMath.extra(skin, &"reward_cue", "pulse_len")
+	var start: float = lerpf(-length, 1.0, MotionMath.eased(skin, &"reward_cue", progress))
+	var points: int = _line_slice(start, start + length)
+	if points < 2:
+		return
+	var color: Color = _tiles.reward_color(level).lerp(skin.color(&"chain"), 0.5)
+	color.a = skin.num(&"beam_glow_alpha") + 0.5
+	for i: int in points - 1:
+		item.draw_line(_slice[i], _slice[i + 1], color, glow_width * 0.6, true)
+
+
+## Motes drifting along the beam from the first orb to the last, pre_motes of
+## them, spread evenly and looping.
+func _draw_motes(item: CanvasItem, core_width: float, level: int) -> void:
+	var motes: int = _motes_of(level)
+	var cells: int = mini(_line_count, _line_cells.size())
+	if motes <= 0 or cells < 2 or _travel_length >= 0.0:
+		return
+	var total: float = 0.0
+	for i: int in cells - 1:
+		total += _line_points[i].distance_to(_line_points[i + 1])
+	if total <= 0.0:
+		return
+	var color: Color = skin.color(&"chain")
+	var radius: float = core_width * MOTE_SIZE
+	# One texture, so every mote is one draw call.
+	var texture: Texture2D = RewardLayer.dot_texture()
+	for m: int in motes:
+		var at: float = fposmod(_clock / MOTE_LOOP + float(m) / float(motes), 1.0) * total
+		for i: int in cells - 1:
+			var length: float = _line_points[i].distance_to(_line_points[i + 1])
+			if at <= length or i == cells - 2:
+				var point: Vector2 = _line_points[i].lerp(_line_points[i + 1], clampf(at / maxf(length, 0.0001), 0.0, 1.0))
+				item.draw_texture_rect(texture, Rect2(point - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, color)
+				break
+			at -= length
 
 
 ## Press feedback: a still dashed orbit. Swap's selected tile: the dashed
