@@ -963,7 +963,7 @@ Bart's request: the player has a high score list. The DM read it as the best run
 - the run's highest tile (D-41), as an exponent;
 - the date the run ended, as the phone's local date, stored as year, month and day.
 
-The list screen shows the rank (1 to 10), the score in the score format (D-32), the highest tile as a tile label (D-31) and the date in the phone's own short date format. A row with no tile and no date (the seeded row below) shows a dash in both places.
+The list screen shows the rank (1 to 10), the score in the score format (D-32), the highest tile as a tile label (D-31) and the date as day, short month name and year, for example "5 Dec 2026" (the same on every phone, because the game cannot read the phone's own date format). The stored date stays year, month and day. A row with no tile and no date (the seeded row below) shows a dash in both places.
 
 **The peak score.** Best Score updates live (D-16), so a run's entry must be the highest score the run reached, not what was left after boosters. Every run therefore keeps a peak score:
 
@@ -993,7 +993,7 @@ A run whose peak score equals the seeded row's score exactly replaces that row. 
 **How the list and Best Score agree.**
 
 - Best Score is at least the top row's score, always. Both come from the same peaks.
-- While a standard run is in progress or saved, the list screen shows it as one extra row marked "Now playing", at the place its peak score would rank, with its peak score and its run highest tile and no date. It is not stored. The screen shows the 10 best of the stored rows and this live row together. A live row that would rank below the 10th place is not shown.
+- While a standard run is in progress or saved, the list screen shows it as one extra row marked "Now playing", at the place its peak score would rank, with its peak score and its run highest tile and no date. It is not stored. The screen shows the 10 best of the stored rows and this live row together. A live row that would rank below the 10th place is not shown. The live row is also left out while the run's peak score is 0, just as a run with no points never enters the list.
 - With the live row, the top row of the screen equals Best Score whenever a run set it.
 - The one case where they can differ is a run lost with a damaged save (15.1): its peak is in Best Score but never reached the list.
 
@@ -2944,7 +2944,7 @@ The move result reports the earned counts (TH12). With a held free booster after
 
 **AT-188. The seeded row for a version 1 profile (HS7 to HS9).** Type: Unit (TH18, TH27). Setup: a version 1 profile with Best Score 9,221,253,119,629,040,934 and Best Tile exponent 56, no list, and Bart's saved run from AT-159. Action: load the profile; read the list; then end the run with peak (a) exactly 9,221,253,119,629,040,934, (b) 10^19, (c) 5,000,000. Expected: the list has one seeded row: score 9,221,253,119,629,040,934, no tile, no date. With the saved run as the live row it is shown as "Now playing" just below the seeded row (equal scores, the older row first). (a) the run's row replaces the seeded row: one row, with the run's highest tile and the date. (b) a row 10^19 above the seeded row: two rows. (c) a row below the seeded row: two rows. A profile with Best Score 0 and no list has an empty list.
 
-**AT-189. The live row and Best Score agree.** Type: Both. Setup: the list of AT-185 and a saved run with peak 25,000. Action: read the rows the list screen shows (TH27), then raise the run's peak to 65,000 by a chain. Expected: first, 10 rows: 90,000, 80,000, 70,000, 60,000, 50,000, 40,000 and 30,000 (7 rows), the live row 25,000 at place 8 marked "Now playing", then 20,000 and 10,000. The stored 5,000 row is not shown. After the chain, the live row 65,000 is at place 4, after 90,000, 80,000 and 70,000, and 60,000 is at place 5. A run whose peak would rank 11th or lower shows no live row. A live row with a score equal to a stored row ranks below it. In Play, from the splash with the run saved: the list shows the same rows. Best Score is never below the top row, including the live row. With a live peak of 95,000, the live row is at place 1 and Best Score is 95,000.
+**AT-189. The live row and Best Score agree.** Type: Both. Setup: the list of AT-185 and a saved run with peak 25,000. Action: read the rows the list screen shows (TH27), then raise the run's peak to 65,000 by a chain. Expected: first, 10 rows: 90,000, 80,000, 70,000, 60,000, 50,000, 40,000 and 30,000 (7 rows), the live row 25,000 at place 8 marked "Now playing", then 20,000 and 10,000. The stored 5,000 row is not shown. After the chain, the live row 65,000 is at place 4, after 90,000, 80,000 and 70,000, and 60,000 is at place 5. A run whose peak would rank 11th or lower shows no live row. A live row with a score equal to a stored row ranks below it. In Play, from the splash with the run saved: the list shows the same rows. Best Score is never below the top row, including the live row. With a live peak of 95,000, the live row is at place 1 and Best Score is 95,000. A saved run with peak 0 shows no live row. Play: a stored row dated 2026-12-05 shows "5 Dec 2026" on the list screen, in every skin and on every phone; the seeded row shows dashes.
 
 **AT-190. The end of run screen says the run's place.** Type: Play. Setup: a list with 3 rows (50,000, 30,000, 10,000). Action: end a run with peak 40,000, then another with peak 5,000 (list of 4 rows, so it enters at 5th place), then (with a full list of 10 rows, lowest 5,000) another with peak 4,000. Expected: the first run's screen shows "High score #2". The second shows "High score #5". The third shows nothing about the list. A run that also sets a new Best Score shows the New best badge and "High score #1".
 
@@ -2975,7 +2975,7 @@ Expected: the controls and valid controls load and equal what was saved. (a) to 
 
 **AT-193. The drops of CHX.** Type: Unit (TH28). Setup: CHX of 22.1 (Board X, its queues, 2 moves, target 85). Action: read the Next tiles; commit (0,3), (1,3), (2,3), (3,3); read everything; commit (0,0), (1,0), (1,1), (0,2), (1,2); read everything. Expected exactly as in 22.1: Next tiles at the start: column 0: 4, 2, 8; column 1: 4, 8, 2; column 2: 8, 2, 4; column 3: 2, 4, 8; column 4: 4, 2, 4. After chain 1: score 44, 1 move left, the board of 22.1, positions 1, 1, 1, 0, 0, Next tiles 2, 8, 4 / 8, 2, 4 / 2, 4, 8 / 2, 4, 8 / 4, 2, 4, status playing. After chain 2: score 85, 0 moves left, the board of 22.1, positions 3, 3, 1, 0, 0, Next tiles of column 0: 4, 2, 8, of column 1: 4, 8, 2. Status won (the score equals the target). The random number generator was never used (TH5), and no save was written except the beaten list (AT-197).
 
-**AT-194. A queue repeats.** Type: Unit (TH28). Setup and action: (a) a queue 4, 2, 8 at position 2: read the Next tiles, then take 4 tiles. (b) A queue of 6 at position 5. (c) A queue of 1 tile, 4. (d) Column 0's queue of CHX with all drops taken until position 6, then drop 1 more. Expected: (a) Next tiles 8, 4, 2; the 4 tiles taken are 8, 4, 2, 8 in that order; the position is then 6 (the Next tiles are 4, 2, 8 again). (b) Next tiles are the tile at position 5, then the first, then the second. (c) Next tiles 4, 4, 4, and every drop is 4. (d) the tile dropped is the first of the queue, 4.
+**AT-194. A queue repeats.** Type: Unit (TH28). Setup and action: (a) a queue 4, 2, 8 at position 2: read the Next tiles, then take 4 tiles. (b) A queue of 6 at position 5. (c) A queue of 1 tile, 4. (d) Column 0's queue of CHX with all drops taken until position 6, then drop 1 more. Expected: (a) Next tiles 8, 4, 2; the 4 tiles taken are 8, 4, 2, 8 in that order; the position then wraps to the start of the queue (it is stored modulo the queue length, so it reads 0, not 6), and the Next tiles are 4, 2, 8 again, as at the start. (b) Next tiles are the tile at position 5, then the first, then the second. (c) Next tiles 4, 4, 4, and every drop is 4. (d) the tile dropped is the first of the queue, 4.
 
 **AT-195. Win and loss (CH1 to CH6).** Type: Unit (TH28). Setup: CHX. Action and expected, as the table CH1 to CH6 in 22.2: won at 85 with the beaten write; target 90 lost "Out of moves" after the same two chains; the variation with column 0's queue starting 8 lost "No moves left" after 1 move with 1 move left; Try again restores the start (board, positions 0, score 0, moves 2); target 44 won after the first chain with 1 move unused; a chain cancelled at 1 tile is not a move. When both loss reasons hold, the reason is "Out of moves".
 
@@ -3002,7 +3002,7 @@ Expected: the controls and valid controls load and equal what was saved. (a) to 
 
 **AT-203. Every recorded line wins.** Type: Unit (TH29, TH28). Setup: the 30 shipped challenges. Action: replay each recorded line on the rules model, a chain at a time. Expected: every chain is valid when it is played, the line uses at most the challenge's moves, and the status after the last chain is won. The line is not shown to the player in any screen (Play: no screen shows it).
 
-**AT-204. Every stop meets its criteria.** Type: Unit (TH29). Setup: the 30 shipped challenges and the solver. Action: for each stop, compute every measure of 22.3 for its tier and length. Expected, for every stop: all criteria of its column in the table of 22.3 hold, and the six criteria that hold for every stop. In particular: (3 and 5 moves) the solver's OPT is exact and the target equals the tier share of it, rounded up; (10 moves) the target equals the tier share of the best found, rounded up, and the report says "best found"; G1 and G2 fail with the stated margin; L2 fails from tier 3; R's win rate over seeds 1 to 10,000 is within the limit; the dead first move share, the drop count, the order shuffle count, drop blind and bonus off checks, and the chain length in the recorded line hold. The suite prints the measure for every stop so QA can read it. A stop that fails any criterion fails the test.
+**AT-204. Every stop meets its criteria.** Type: Unit (TH29). Setup: the 30 shipped challenges and the solver. Action: for each stop, compute every measure of 22.3 for its tier and length. Expected, for every stop: all criteria of its column in the table of 22.3 hold, and the six criteria that hold for every stop. In particular: (3 and 5 moves) the solver's OPT is exact and the target equals the tier share of it, rounded up; (10 moves) the target equals the tier share of the best found, rounded up, and the report says "best found"; G1 and G2 fail with the stated margin; L2 fails from tier 3; R's win rate over seeds 1 to 10,000 is within the limit; the dead first move share, the drop count, the order shuffle count, drop blind and bonus off checks, and the chain length in the recorded line hold. The suite prints the measure for every stop so QA can read it. Every threshold may be the one written or one stepped down by the relaxation ladder of 22.3, within its floor and in the ladder's order, and the stop's report must record which (D-54). A criterion that is never relaxed must hold as written. A stop that fails any criterion at the threshold it used, uses a threshold past a floor, or has a ladder step missing from its report fails the test. Criterion 2 is checked in its weak form for every stop and in its strong form where 22.3 requires it. The target equals the rounded up share (22.3), and the recorded line scores at least the target. R is replayed with the exact draw order of 22.3 and must give the same win count when run twice.
 
 **AT-205. The solver is right on a known board.** Type: Unit (TH29). Setup: CHX with 1 move, and with 2 moves. Action: run the solver. Expected: with 1 move, OPT is 44, and the distinct first moves are 8, with points 16, 16, 16, 16, 24, 24, 32 and 44 (the chains on (0,3) to (3,3) of 22.1). With 2 moves, OPT is at least 85, and the recorded line of CHX replays to 85. G1 and G2 on the 1 move version pick the 44 point chain. A 1 move challenge with target 45 is lost whatever the player does, and the solver says OPT 44 is below it.
 
@@ -3375,8 +3375,10 @@ The designer does not write the 30 boards. The core-logic-dev builds a solver an
 - **Greedy by points (G1):** at every move takes the chain with the most points. A tie goes to the chain with more tiles, then to the chain whose cell list comes first in reading order (row 0 left to right, then row 1, and so on, comparing cell by cell).
 - **Longest chain (G2):** takes the chain with the most tiles. A tie goes to more points, then reading order.
 - **Lookahead (L2):** at every move takes the first chain of the best 2 move line (the most total points), with the same tie order. With 1 move left it plays like G1.
-- **Random player (R):** at every move picks a random tile that touches an equal tile as the start. Then it adds a random joinable tile again and again, and before each addition stops with chance 1 in 2 once it has 2 tiles. Seeds 1 to 10,000 give 10,000 playouts.
-- **Drop blind:** every tile that drops in is replaced by a blocker, a tile that never joins any chain. It stays where it falls.
+- **Random player (R):** one playout per seed s from 1 to 10,000, with one Godot RandomNumberGenerator whose seed is set to s and which is used for the whole playout, in this exact order. At every move: (1) list the start cells in reading order (row 0 left to right, then row 1, and so on): every cell that touches a tile of equal value. If there are none, the playout ends. (2) Draw `randi_range(0, n - 1)` with n the number of start cells and take that cell as the first tile. (3) Repeat: list the joinable cells for the chain so far in reading order (D-40). If there are none, stop. If the chain has 2 or more tiles, draw `randi_range(0, 1)` as the stop coin, and stop on 0. Then draw `randi_range(0, m - 1)` with m the number of joinable cells and add that cell. The coin is drawn only when the list is not empty and the chain has 2 or more tiles. The chain commits when it stops. The playout ends when the moves run out, the target is reached or no move is left.
+- **Dropped tile:** a tile that entered from a queue. A merge result counts as a dropped tile when any tile of the chain that made it was a dropped tile (directly or through earlier merges). A chain "uses a dropped tile" when any of its cells holds a dropped tile.
+- **Drop blind:** every tile that drops in is replaced by a blocker: a tile that matches nothing (never equal to a neighbor, never anyone's double, so it can never join a chain) and that falls with gravity like any tile. It is never removed. The board and the queue order are not changed otherwise.
+- **The target from a share:** target = the share of OPT (or of BF for 10 moves) times OPT divided by 100, rounded up to a whole number: `(share x OPT + 99) / 100` in whole numbers. The recorded line must score at least the target (not exactly it). OPT is at least the target, so it is reachable.
 - **Order shuffle:** every column's queue is shuffled with a seed (seeds 1 to 10 give 10 shuffles). The board is not changed.
 - **Bonus off:** the chain bonus tables are zero (TH4).
 
@@ -3385,7 +3387,7 @@ The designer does not write the 30 boards. The core-logic-dev builds a solver an
 | Moves | The solver proves | Everything else |
 |---|---|---|
 | 3 | OPT exactly, by a full search of every distinct move at every step. Pruning is allowed only when it cannot lose a better line. Every count (dead first moves, drop blind, order shuffles, bonus off) is exact. | G1, G2, L2 and R are run, not proved. |
-| 5 | The same, exactly. A board the exact search cannot finish within the developer's time budget (10 minutes on one board is the suggestion) is not used. | The same. |
+| 5 | OPT exactly, as for 3 moves, when the exact search finishes inside the time budget (about 20 minutes per stop). If it does not finish, the stop falls to step 1 of the ladder below: its OPT becomes "best found", its dead first move count, drop blind, order shuffles and bonus off checks become "budgeted, not proved", and the report says so. | The same. |
 | 10 | Only that the target is beatable: the recorded line replays on the rules model and reaches the target within 10 moves. It also reports BF, the best score of its strongest search (for example a beam search), and says "best found", never "optimal". | The checks marked "budgeted" use the same search with the same width and call a result below the target "not found", which is evidence and not proof. |
 
 **The criteria.** Every stop has a tier from 1 to 5 (the table below). The thresholds depend on the tier and on the length.
@@ -3414,7 +3416,9 @@ The designer does not write the 30 boards. The core-logic-dev builds a solver an
 These hold for every stop, whatever its tier:
 
 1. Beatable: the recorded line replays on the rules model and reaches the target within the moves.
-2. The target cannot be reached in fewer moves than the limit (OPT of one move fewer is below the target; for 10 moves, the budgeted best of 9 moves).
+2. The puzzle needs its moves. Two forms:
+   - **Weak form, every stop:** the recorded line without its last chain scores below the target. So the last chain of the line is needed.
+   - **Strong form:** OPT of one move fewer is below the target. It is required for 3 move stops of every tier, and for 5 move stops of tiers 3, 4 and 5. It is not required for 5 move stops of tiers 1 and 2, nor for any 10 move stop (the target shares there leave too little room: at tier 1 the last move would have to be worth more than 25 or 30 percent of the score, more than an even share). For 10 moves the report still records the budgeted best of 9 moves and whether it is below the target, but it fails nothing.
 3. The start board has a valid move, 5 columns, and 5 or 6 rows.
 4. Every tile on the board and in the queues is a power of two from 2 up to the tier's highest tile (table below), and every power of two in that range appears at least once on the board or in the queues. So at least 4 different values appear, enough for the variety bonus.
 5. Every queue has 6 to 30 tiles.
@@ -3467,7 +3471,34 @@ Counts: 10 stops of 3 moves (1, 2, 4, 6, 9, 12, 15, 18, 21, 24), 10 of 5 moves (
 
 **How the difficulty rises.** Inside each length it rises every two places, by the tier. Across lengths a stop can sit up to 2 tiers below an earlier stop of another length (stop 10 is tier 1 after stop 9 at tier 3), because a 10 move puzzle is a different kind of work, longer rather than stricter. Nothing more is claimed across lengths. The first 6 stops are all tier 1 or 2, the last 5 are tiers 4 and 5.
 
-**When a criterion cannot be met.** If the generator cannot find a board for a stop after a stated number of tries, the core-logic-dev reports which criterion blocks it and the numbers reached. The designer then relaxes that threshold in this section, for that tier and length. A criterion is never dropped silently, and a board that fails one is never shipped.
+**When a criterion cannot be met: the relaxation ladder.** The solver is GDScript and slow, so the generator gets a time budget of about 20 minutes of search per stop. If it finds no board that meets every criterion as written inside that budget, the core-logic-dev may apply the steps below, in this order, without asking the designer. After each step it searches again with a fresh budget. Each step is used once per stop unless it says otherwise, and no step may take a value past its floor.
+
+| Step | What is relaxed | By how much | Floor |
+|---|---|---|---|
+| 1 | 5 move stops only: the exact search is replaced by a budgeted one (OPT becomes "best found"). All checks of that stop are labelled "budgeted, not proved". | n/a | n/a |
+| 2 | The strong form of criterion 2 (OPT of one move fewer below the target) is dropped. | The weak form stays. | n/a |
+| 3 | Order shuffles below the target, at least (of 10). | 1 fewer | 5 |
+| 4 | Dead first moves, at least. May be used twice. | 5 points less each time | 3 moves: 40 percent. 5 moves: 30. 10 moves: 20. |
+| 5 | Chains in the recorded line that use a dropped tile. | 1 fewer | 3 moves: 1. 5 moves: 2. 10 moves: 3. |
+| 6 | The long chain in the recorded line (tiers 4 and 5 only). | 2 tiles fewer | 3 moves: 5 at tier 4, 6 at tier 5. 5 and 10 moves: 6 at tier 4, 10 at tier 5. |
+| 7 | R's limit on playouts that reach the target. | Doubled | 10 percent |
+| 8 | The share G1 and G2 may reach of the target. | 5 points more | 95 percent (they must still be below the target) |
+| 9 | The target share of OPT (or BF). May be used twice. | 5 points less each time | 70 percent for 3 and 5 moves, 60 percent for 10 moves |
+| 10 | The bonus off check, tiers 2 and 3 only, becomes "no need". | n/a | n/a |
+
+Two limits on the whole ladder. A relaxed value never goes below the as written value of the tier under it for the same length (the ramp must stay in order). And if every step is used and there is still no board, the core-logic-dev stops and reports to the designer with the numbers reached. Nothing else is relaxed without the designer.
+
+**Never relaxed:**
+- Beatable: the recorded line replays and reaches at least the target within the moves.
+- The structural rules: criteria 3, 4 and 5 (valid start board, 5 columns, 5 or 6 rows, values and coverage, queue lengths), and the stop table of this section (moves, rows, tier, highest tile).
+- G1 and G2 score below the target.
+- Drop blind: the best score is below the target.
+- The weak form of criterion 2.
+- The variety chain in the recorded line (tiers 3 to 5), the bonus off check at tiers 4 and 5, and L2 below the target from tier 3 (for 10 moves, "budgeted" is all that is claimed).
+- The target formula: share of OPT or BF, rounded up.
+- The data is fixed and deterministic.
+
+**What the report must record, for every stop.** One entry per stop with: the claim kind (exact or best found, per length, and whether the 5 move exact search finished), the search time and the number of boards tried, and, for every criterion above, the value reached, the threshold as written in the tier table, and the threshold used. Each criterion is marked "met as written" or "met by ladder step N (written X, used Y)". The entry lists every ladder step applied and how often. A criterion that is missing from the report is a failure. A stop that used a ladder step without recording it is a failure. The designer reads this report before sign-off, and the used thresholds are what AT-204 checks.
 
 ### 22.4 The map (D-55)
 
