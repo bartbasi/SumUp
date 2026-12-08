@@ -6,9 +6,12 @@ extends Node
 ##                            16), on the Gumdrop background with a soft glow.
 ##                            24 bit RGB, no alpha.
 ##     phone_<n>_<name>.png   phone screenshots, 1080 by 1920, 24 bit RGB:
-##                            the real screens (GameScreen, SplashScreen,
-##                            InfoPanel, AboutPanel) fed fixed boards with a
-##                            seeded RunRandom, so every run is the same.
+##                            the real screens (GameScreen, SplashScreen, and,
+##                            through the real App, the challenge map, a
+##                            challenge and the high score list) fed fixed
+##                            boards, fixed records and dates, and a seeded
+##                            RunRandom, so every run is the same. Version 2
+##                            set (2026-12-07), eight shots, in listing order.
 ## The store icon comes from tools/launcher_icon.gd, not from here.
 ##
 ## Headless Godot has no renderer, so run it with a window from the repo root:
@@ -32,10 +35,9 @@ extends Node
 
 const Capture: GDScript = preload("res://tools/capture.gd")
 const UiParts: GDScript = preload("res://src/ui/ui_parts.gd")
+const APP_SCENE: PackedScene = preload("res://scenes/ui/app.tscn")
 const GAME_SCENE: PackedScene = preload("res://scenes/ui/game_screen.tscn")
 const SPLASH_SCENE: PackedScene = preload("res://scenes/ui/splash_screen.tscn")
-const INFO_SCENE: PackedScene = preload("res://scenes/ui/info_panel.tscn")
-const ABOUT_SCENE: PackedScene = preload("res://scenes/ui/about_panel.tscn")
 
 const OUTPUT_DIR: String = "res://docs/store/graphics"
 const SHOT_SIZE: Vector2i = Vector2i(1080, 1920)
@@ -49,8 +51,6 @@ const FEATURE_SIZE: Vector2i = Vector2i(1024, 500)
 ## status bar and a gesture bar.
 const SAFE_INSETS: Vector2 = Vector2(60.0, 30.0)
 const WAIT_FRAMES: int = 12
-## Info builds its sections over several frames; the most frames to wait.
-const INFO_MAX_FRAMES: int = 240
 ## Pointer moves between two tile centers.
 const DRAG_STEPS: int = 4
 const SEED: int = 20261017
@@ -68,18 +68,26 @@ const SUM_RESULT: int = 16
 
 ## Boards, 5 columns by 8 rows, top row first. Every board keeps the window
 ## floor (GDD section 3): no tile below it, as in real play.
-## Gumdrop, highest 4096, floor 8. The chain: 16, 16, 32, 64, 64, 128.
+## Gumdrop, highest 4096, floor 8. A snake of 16 tiles from the bottom left:
+## 8, 8, 16, 16, 16 along the bottom row, 32, 32, 32, 64, 64 back along the next,
+## 64, 128, 128, 128, 256 along the third, and the 256 above it. A chain of 16
+## reaches the reward's top marks: a star and a free booster.
 const GUMDROP_BOARD: Array[int] = [
 	32, 8, 64, 16, 8,
 	8, 256, 16, 32, 64,
 	16, 64, 512, 8, 16,
 	64, 8, 32, 4096, 32,
-	8, 32, 16, 128, 8,
-	32, 16, 16, 64, 16,
-	8, 64, 32, 64, 8,
-	16, 128, 8, 256, 32,
+	8, 32, 16, 128, 256,
+	64, 128, 128, 128, 256,
+	64, 64, 32, 32, 32,
+	8, 8, 16, 16, 16,
 ]
-const GUMDROP_CHAIN: Array[Vector2i] = [Vector2i(1, 5), Vector2i(2, 5), Vector2i(2, 6), Vector2i(3, 6), Vector2i(3, 5), Vector2i(3, 4)]
+const GUMDROP_CHAIN: Array[Vector2i] = [
+	Vector2i(0, 7), Vector2i(1, 7), Vector2i(2, 7), Vector2i(3, 7), Vector2i(4, 7),
+	Vector2i(4, 6), Vector2i(3, 6), Vector2i(2, 6), Vector2i(1, 6), Vector2i(0, 6),
+	Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5), Vector2i(3, 5), Vector2i(4, 5),
+	Vector2i(4, 4),
+]
 ## Slate, highest 1024, floor 2. The chain: 4, 4, 8, 16, 32, 32.
 const SLATE_BOARD: Array[int] = [
 	4, 16, 2, 8, 4,
@@ -93,7 +101,8 @@ const SLATE_BOARD: Array[int] = [
 ]
 const SLATE_CHAIN: Array[Vector2i] = [Vector2i(2, 5), Vector2i(3, 5), Vector2i(3, 4), Vector2i(3, 3), Vector2i(4, 3), Vector2i(4, 4)]
 ## Nova, highest 8192, floor 16: three stars and one free booster held.
-## The chain: 32, 32, 64, 128, 128.
+## The chain: 32, 32, 64, only three tiles, so no reward lane covers the status
+## line and the three stars and the free booster show.
 const NOVA_BOARD: Array[int] = [
 	64, 16, 128, 32, 16,
 	32, 512, 16, 64, 128,
@@ -104,7 +113,7 @@ const NOVA_BOARD: Array[int] = [
 	64, 32, 32, 16, 128,
 	16, 1024, 64, 128, 32,
 ]
-const NOVA_CHAIN: Array[Vector2i] = [Vector2i(1, 6), Vector2i(2, 6), Vector2i(2, 7), Vector2i(3, 7), Vector2i(4, 6)]
+const NOVA_CHAIN: Array[Vector2i] = [Vector2i(1, 6), Vector2i(2, 6), Vector2i(2, 7)]
 ## Gumdrop with the Hammer aimed, highest 2048, floor 4.
 const TARGET_BOARD: Array[int] = [
 	8, 32, 4, 16, 8,
@@ -116,6 +125,26 @@ const TARGET_BOARD: Array[int] = [
 	4, 512, 8, 16, 4,
 	16, 8, 32, 4, 64,
 ]
+
+## The challenge map shot: stops 1 to 11 beaten, so stop 12 is the next one.
+const MAP_BEATEN: int = 11
+## The challenge shot: the real catalog's stop, with the stops before it beaten.
+const CHALLENGE_STOP: int = 14
+## Real moves played before the shot, and the longest chain each may be. The
+## drops are fixed, so the same moves are found every run.
+const CHALLENGE_MOVES: int = 4
+const CHALLENGE_MAX_CHAIN: int = 9
+## Frames to wait for one move to finish; and the seconds after the last move,
+## so its reward lane and drops are gone and the screen is at rest.
+const MOVE_MAX_FRAMES: int = 900
+const MOVE_REST_SECONDS: float = 3.6
+## The date the App believes it is, so dates in the shots never change.
+const FAKE_TODAY: String = "2026-12-05"
+## The high score list: ten made up runs (score, highest tile as an exponent,
+## date), best first.
+const LIST_SCORES: Array[int] = [152340, 120880, 98210, 77650, 61200, 52800, 39900, 31100, 24500, 18800]
+const LIST_TILES: Array[int] = [11, 10, 10, 9, 9, 8, 8, 7, 7, 6]
+const LIST_DATES: Array[String] = ["2026-12-05", "2026-12-03", "2026-11-28", "2026-11-21", "2026-11-14", "2026-11-02", "2026-10-27", "2026-10-19", "2026-10-10", "2026-09-30"]
 
 ## The splash's records.
 const SPLASH_BEST_SCORE: int = 214880
@@ -133,6 +162,11 @@ class Shot extends RefCounted:
 	var best_score: int = 0
 	var chain: Array[Vector2i] = []
 	var booster: StringName = &""
+	## For the shots that go through the real App: the stop to open (0 for none)
+	## and how many stops are beaten from the first.
+	var stop: int = 0
+	var moves: int = 0
+	var beaten: int = 0
 	var size: Vector2i = Vector2i.ZERO
 
 	func _init(p_file_name: String, p_kind: String, p_skin_id: StringName, p_size: Vector2i) -> void:
@@ -144,6 +178,10 @@ class Shot extends RefCounted:
 
 var _catcher: Logger = null
 var _audio: AudioService = null
+## The App of the shot being rendered, and its throwaway save folder.
+var _app: App = null
+var _folder: String = ""
+var _made: int = 0
 
 
 func _ready() -> void:
@@ -192,38 +230,47 @@ func _shots() -> Array[Shot]:
 	var shots: Array[Shot] = []
 	shots.append(Shot.new("feature_1024x500.png", "feature", &"gumdrop", FEATURE_SIZE))
 
-	var chain: Shot = Shot.new("phone_1_gumdrop_chain.png", "board", &"gumdrop", SHOT_SIZE)
+	var chain: Shot = Shot.new("phone_1_gumdrop_big_chain.png", "board", &"gumdrop", SHOT_SIZE)
 	chain.cells = GUMDROP_BOARD
 	chain.score = 58412
 	chain.best_score = 96520
 	chain.chain = GUMDROP_CHAIN
 	shots.append(chain)
 
-	shots.append(Shot.new("phone_2_gumdrop_splash.png", "splash", &"gumdrop", SHOT_SIZE))
+	var map: Shot = Shot.new("phone_2_gumdrop_map.png", "map", &"gumdrop", SHOT_SIZE)
+	map.beaten = MAP_BEATEN
+	shots.append(map)
 
-	var slate: Shot = Shot.new("phone_3_slate_chain.png", "board", &"slate", SHOT_SIZE)
+	var challenge: Shot = Shot.new("phone_3_gumdrop_challenge.png", "challenge", &"gumdrop", SHOT_SIZE)
+	challenge.stop = CHALLENGE_STOP
+	challenge.beaten = CHALLENGE_STOP - 1
+	challenge.moves = CHALLENGE_MOVES
+	shots.append(challenge)
+
+	shots.append(Shot.new("phone_4_gumdrop_high_scores.png", "scores", &"gumdrop", SHOT_SIZE))
+
+	var slate: Shot = Shot.new("phone_5_slate_chain.png", "board", &"slate", SHOT_SIZE)
 	slate.cells = SLATE_BOARD
 	slate.score = 9640
 	slate.best_score = 31208
 	slate.chain = SLATE_CHAIN
 	shots.append(slate)
 
-	var nova: Shot = Shot.new("phone_4_nova_chain.png", "board", &"nova", SHOT_SIZE)
+	var nova: Shot = Shot.new("phone_6_nova_chain.png", "board", &"nova", SHOT_SIZE)
 	nova.cells = NOVA_BOARD
 	nova.score = 214880
 	nova.best_score = 214880
 	nova.chain = NOVA_CHAIN
 	shots.append(nova)
 
-	var hammer: Shot = Shot.new("phone_5_gumdrop_hammer.png", "board", &"gumdrop", SHOT_SIZE)
+	var hammer: Shot = Shot.new("phone_7_gumdrop_hammer.png", "board", &"gumdrop", SHOT_SIZE)
 	hammer.cells = TARGET_BOARD
 	hammer.score = 31256
 	hammer.best_score = 96520
 	hammer.booster = &"hammer"
 	shots.append(hammer)
 
-	shots.append(Shot.new("phone_6_gumdrop_info.png", "info", &"gumdrop", SHOT_SIZE))
-	shots.append(Shot.new("phone_7_gumdrop_about.png", "about", &"gumdrop", SHOT_SIZE))
+	shots.append(Shot.new("phone_8_gumdrop_splash.png", "splash", &"gumdrop", SHOT_SIZE))
 	return shots
 
 
@@ -264,28 +311,15 @@ func _render(shot: Shot) -> bool:
 			records.best_tile = _exponent(SPLASH_BEST_TILE)
 			splash.setup(skin, records)
 			await _frames(WAIT_FRAMES)
-		"info":
-			var info: InfoPanel = INFO_SCENE.instantiate() as InfoPanel
-			root.add_child(info)
-			info.setup(skin)
-			var waited: int = 0
-			while info.stage() != InfoPanel.Stage.DONE and waited < INFO_MAX_FRAMES:
-				await get_tree().process_frame
-				waited += 1
-			if info.stage() != InfoPanel.Stage.DONE:
-				problem = "Info did not finish building"
-			await _frames(WAIT_FRAMES)
-		"about":
-			var about: AboutPanel = ABOUT_SCENE.instantiate() as AboutPanel
-			root.add_child(about)
-			about.setup(skin)
-			await _frames(WAIT_FRAMES)
+		"map", "challenge", "scores":
+			problem = await _build_app_screen(viewport, skin, shot)
 		_:
 			problem = "unknown kind %s" % shot.kind
 
 	await RenderingServer.frame_post_draw
 	var image: Image = viewport.get_texture().get_image()
 	viewport.queue_free()
+	_drop_app()
 	var errors: PackedStringArray = _catcher.call(&"take")
 	if not problem.is_empty():
 		print("FAIL %s: %s" % [shot.file_name, problem])
@@ -358,6 +392,151 @@ func _build_feature(root: Control, skin: SkinData) -> void:
 	print("store: feature brand block %.0f by %.0f at %s; the middle 80%% is %.0f by %.0f" % [block.x, block.y, brand.position, FEATURE_SIZE.x * 0.8, FEATURE_SIZE.y * 0.8])
 
 
+## The real App in a throwaway save folder, shown to the map, a challenge or
+## the high score list. The folder is under user:// and removed afterwards;
+## the player's own save is never touched. Returns a problem, or "".
+func _build_app_screen(viewport: SubViewport, skin: SkinData, shot: Shot) -> String:
+	_made += 1
+	_folder = "user://store_%d_%d" % [OS.get_process_id(), _made]
+	DirAccess.make_dir_recursive_absolute(_folder)
+	var settings: Settings = Settings.new()
+	settings.set_skin_id(skin.id)
+	settings.set_sound_on(false)
+	var records: Records = Records.new()
+	records.best_score = BigNum.from_int(SPLASH_BEST_SCORE)
+	records.best_tile = _exponent(SPLASH_BEST_TILE)
+	var service: SaveService = SaveService.new(_folder)
+	service.save_profile(settings, records, HighScores.new(), ChallengeProgress.new())
+	service.flush()
+	_app = APP_SCENE.instantiate() as App
+	_app.save_folder = _folder
+	_app.today = func() -> String: return FAKE_TODAY
+	viewport.add_child(_app)
+	await _frames(3)
+	await _wait(1.3)
+	var beaten: PackedInt32Array = PackedInt32Array()
+	for k: int in range(1, shot.beaten + 1):
+		beaten.append(k)
+	_app.challenges.set_beaten(beaten)
+	match shot.kind:
+		"map":
+			_app.splash_screen().challenges_chosen.emit()
+			await _wait(1.0)
+			if _app.map_screen() == null:
+				return "the map did not open"
+		"challenge":
+			_app.splash_screen().challenges_chosen.emit()
+			await _wait(0.5)
+			if _app.map_screen() == null:
+				return "the map did not open"
+			_app.map_screen().tap_stop(shot.stop)
+			await _wait(0.3)
+			_app.map_screen().card_play_button().pressed.emit()
+			await _wait(1.0)
+			var waited: int = 0
+			while _app.challenge_screen() != null and _app.challenge_screen().board().is_animating() and waited < 400:
+				await get_tree().process_frame
+				waited += 1
+			await _wait(0.3)
+			if _app.challenge_screen() == null:
+				return "the challenge did not open"
+			# Real moves: drag a chain through the board with pushed mouse events
+			# and let each one settle, so the score, bar, moves left, board and
+			# Next row all come from the game.
+			for move: int in shot.moves:
+				var problem: String = await _play_move(viewport)
+				if not problem.is_empty():
+					return "move %d: %s" % [move + 1, problem]
+			await _wait(MOVE_REST_SECONDS)
+		"scores":
+			_app.high_scores.rows = []
+			for i: int in LIST_SCORES.size():
+				var row: HighScoreRow = HighScoreRow.new()
+				row.score = BigNum.from_int(LIST_SCORES[i])
+				row.tile = LIST_TILES[i]
+				row.date = LIST_DATES[i]
+				_app.high_scores.rows.append(row)
+			_app.splash_screen().high_scores_chosen.emit()
+			await _wait(0.8)
+			if not (_app.top_panel() is HighScoresPanel):
+				return "the high score list did not open"
+	await _wait(0.3)
+	return ""
+
+
+## The longest chain of at most CHALLENGE_MAX_CHAIN tiles the challenge board
+## offers, by the game's own rules (the first found wins a tie, scanning cells in
+## order). Empty when there is none.
+func _find_chain(cells: PackedInt64Array, score: BigNum, config: GameConfig) -> Array[Vector2i]:
+	var best: Array[Vector2i] = []
+	for index: int in cells.size():
+		var chain: Array[Vector2i] = [CoreRules.cell_of(index, config.columns)]
+		_extend(cells, score, config, chain, best)
+	return best
+
+
+func _extend(cells: PackedInt64Array, score: BigNum, config: GameConfig, chain: Array[Vector2i], best: Array[Vector2i]) -> void:
+	if chain.size() > best.size() and CoreRules.is_valid_chain(cells, score, chain, config):
+		best.assign(chain)
+	if chain.size() >= CHALLENGE_MAX_CHAIN or best.size() >= CHALLENGE_MAX_CHAIN:
+		return
+	for next: Vector2i in CoreRules.joinable_cells(cells, score, chain, config):
+		var longer: Array[Vector2i] = chain.duplicate()
+		longer.append(next)
+		_extend(cells, score, config, longer, best)
+
+
+## Plays one real move on the challenge screen and waits until it has settled.
+func _play_move(viewport: SubViewport) -> String:
+	var session: ChallengeSession = _app.challenge_session
+	var run: RunState = session.attempt().run
+	var chain: Array[Vector2i] = _find_chain(run.cells, run.score, session.config)
+	if chain.size() < 2:
+		return "no chain to play"
+	var left_before: int = session.moves_left()
+	var view: SkinBoardView = _app.challenge_screen().board().find_children("*", "SkinBoardView", true, false)[0] as SkinBoardView
+	var points: Array[Vector2] = []
+	for cell: Vector2i in chain:
+		points.append(view.get_global_transform() * view.cell_rect(cell).get_center())
+	_push_button(viewport, points[0])
+	for i: int in range(1, points.size()):
+		for step: int in DRAG_STEPS:
+			_push_motion(viewport, points[i - 1].lerp(points[i], float(step + 1) / float(DRAG_STEPS)))
+			await get_tree().process_frame
+	await _frames(WAIT_FRAMES)
+	_push_release(viewport, points[points.size() - 1])
+	var waited: int = 0
+	while waited < MOVE_MAX_FRAMES and (session.moves_left() == left_before or _app.challenge_screen().board().is_animating() or session.is_waiting_for_view()):
+		await get_tree().process_frame
+		waited += 1
+	if session.moves_left() == left_before:
+		return "the chain %s was not played" % [chain]
+	print("store: played a chain of %d tiles, %d moves left, score %s" % [chain.size(), session.moves_left(), run.score.to_decimal()])
+	await _wait(1.0)
+	return ""
+
+
+## Frees the shot's App and its save folder.
+func _drop_app() -> void:
+	if _app != null and is_instance_valid(_app):
+		if _app.save != null:
+			_app.save.flush()
+		if _app.get_parent() != null:
+			_app.get_parent().remove_child(_app)
+		_app.free()
+	_app = null
+	if not _folder.is_empty():
+		for file_name: String in DirAccess.get_files_at(_folder):
+			DirAccess.remove_absolute(_folder.path_join(file_name))
+		DirAccess.remove_absolute(_folder)
+	_folder = ""
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+	await get_tree().process_frame
+
+
 ## The play screen resuming a fixed run, then a chain dragged through it or
 ## a booster aimed. Returns a problem, or "".
 func _build_board(viewport: SubViewport, root: Control, skin: SkinData, shot: Shot) -> String:
@@ -417,6 +596,17 @@ func _push_button(viewport: SubViewport, point: Vector2) -> void:
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = true
 	event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	event.position = point
+	event.global_position = point
+	viewport.push_input(event, true)
+
+
+## The left button lifted at point.
+func _push_release(viewport: SubViewport, point: Vector2) -> void:
+	var event: InputEventMouseButton = InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = false
+	event.button_mask = 0
 	event.position = point
 	event.global_position = point
 	viewport.push_input(event, true)
